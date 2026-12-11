@@ -46,6 +46,7 @@ function groupNameOf(sv: StatusServer): string {
 }
 
 export type ServerSortMode = "name" | "weight";
+type LiveSortKey = "default" | "cpu" | "mem" | "net";
 
 export interface ServerListOptions {
   groupInAll?: boolean;
@@ -71,6 +72,7 @@ export function createServersView(
   let viewMode: ViewMode = readView() ?? defaultView;
   let groupInAll = initialOpts.groupInAll === true;
   let sortMode: ServerSortMode = initialOpts.sort === "weight" ? "weight" : "name";
+  let liveSort: LiveSortKey = "default";
   let lastPayload: StatusPayload | null = null;
   let lastLevel: (sv: StatusServer) => string = () => "good";
 
@@ -83,6 +85,7 @@ export function createServersView(
     spellcheck: "false",
   }) as HTMLInputElement;
   const statusWrap = h("div.sd-srv-status", { role: "group", "aria-label": t("Status") });
+  const sortWrap = h("div.sd-srv-sort", { role: "group", "aria-label": t("Sort") });
   const viewWrap = h("div.sd-srv-mode", { role: "group", "aria-label": t("Layout") });
   const body = h("div.sd-srv-body");
 
@@ -94,7 +97,7 @@ export function createServersView(
   const toolbar = h(
     "div.sd-srv-bar",
     tabsWrap,
-    h("div.sd-srv-ctl", h("label.sd-srv-search", searchInput), statusWrap, viewWrap),
+    h("div.sd-srv-ctl", h("label.sd-srv-search", searchInput), statusWrap, sortWrap, viewWrap),
   );
   const el = h("div.sd-servers", toolbar, body);
 
@@ -171,6 +174,32 @@ export function createServersView(
           },
           label,
           cnt != null ? h("span.sd-srv-cnt", String(cnt)) : null,
+        ),
+      );
+    }
+
+    // Live sort selector
+    clear(sortWrap);
+    const defaultSortLabel = sortMode === "weight" ? t("Default") : "A–Z";
+    for (const [id, label] of [
+      ["default", defaultSortLabel],
+      ["cpu", t("CPU")],
+      ["mem", t("Memory")],
+      ["net", t("Throughput")],
+    ] as const) {
+      sortWrap.append(
+        h(
+          "button",
+          {
+            type: "button",
+            "aria-pressed": String(liveSort === id),
+            onclick: () => {
+              liveSort = id;
+              renderControls();
+              renderList();
+            },
+          },
+          label,
         ),
       );
     }
@@ -398,10 +427,22 @@ export function createServersView(
       return;
     }
 
-    // Sort by A-Z name (default) or Komari ascending weight.
+    // Sort by active frontend selector (CPU / Memory / Throughput) or configured default (A-Z / weight).
     const byName = (a: StatusServer, b: StatusServer) =>
       a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+    const metricVal = (sv: StatusServer): number => {
+      if (!sv.online) return -1;
+      if (liveSort === "cpu") return sv.sys?.cpu ?? -1;
+      if (liveSort === "mem") return sv.sys?.mem ?? -1;
+      if (liveSort === "net") return (sv.speed?.up ?? 0) + (sv.speed?.down ?? 0);
+      return 0;
+    };
     const sorted = [...filtered].sort((a, b) => {
+      if (liveSort !== "default") {
+        const dm = metricVal(b) - metricVal(a);
+        if (dm !== 0) return dm;
+        return byName(a, b);
+      }
       if (sortMode === "weight") {
         const dw = (getNodeMeta(a.id)?.weight ?? 0) - (getNodeMeta(b.id)?.weight ?? 0);
         return dw !== 0 ? dw : byName(a, b);

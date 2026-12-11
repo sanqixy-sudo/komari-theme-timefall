@@ -13,6 +13,7 @@ import {
   setFooterExtra,
   setScenery,
   setServerListOptions,
+  setVisibleChapters,
   setWeather,
   startStranding,
   strandingUpdate,
@@ -134,6 +135,16 @@ function updateLinkState(value: string) {
 function buildMusicMenu() {
   const eq = h("span.sd-eq", { "aria-hidden": "true" }, h("i"), h("i"), h("i"));
   const toggleBtn = h("button", { type: "button", onclick: () => bgm.toggle() }) as HTMLButtonElement;
+  const trackName = h("span.sd-bgm-tname");
+  const trackRow = h(
+    "div.sd-bgm-track",
+    trackName,
+    h(
+      "div.sd-bgm-nav",
+      h("button", { type: "button", "aria-label": t("Previous"), title: t("Previous"), onclick: () => bgm.prev() }, "‹"),
+      h("button", { type: "button", "aria-label": t("Next"), title: t("Next"), onclick: () => bgm.next() }, "›"),
+    ),
+  );
   const volLabel = h("span.sd-bgm-pct");
   const volInput = h("input", {
     type: "range",
@@ -154,6 +165,7 @@ function buildMusicMenu() {
     h(
       "div.tool-menu.sd-bgm-menu",
       toggleBtn,
+      trackRow,
       h("label.sd-bgm-vol", h("span", t("Volume"), volLabel), volInput),
       hint,
     ),
@@ -169,6 +181,11 @@ function buildMusicMenu() {
     const playing = st === "playing";
     toggleBtn.setAttribute("aria-pressed", String(playing));
     toggleBtn.textContent = playing ? t("Pause music") : t("Play music");
+    trackRow.hidden = bgm.trackCount <= 1;
+    if (bgm.trackCount > 1) {
+      trackName.textContent = `${bgm.currentTrackIndex + 1}/${bgm.trackCount} · ${bgm.currentTrackTitle}`;
+      trackName.title = bgm.currentTrackTitle;
+    }
     const pct = Math.round(bgm.currentVolume * 100);
     if (document.activeElement !== volInput) volInput.value = String(pct);
     volLabel.textContent = `${pct}%`;
@@ -387,6 +404,11 @@ function applyThemeSettings(info: PublicInfo) {
   setServerListOptions({
     groupInAll: s.server_all_grouping === true,
     sort: s.server_sort === "weight" ? "weight" : "name",
+  });
+  setVisibleChapters({
+    map: s.show_map_chapter !== false,
+    weather: s.show_weather_chapter !== false,
+    servers: s.show_servers_chapter !== false,
   });
   setWarnThreshold(s.warn_threshold);
   setFooterExtra(typeof s.footer_text === "string" ? s.footer_text : "");

@@ -211,8 +211,15 @@ let repaint: ((snap?: boolean) => void) | null = null // draws the still again w
 let firstStatusSeen = false
 let sceneryCfg: SceneryConfig & { ambientFx?: boolean } = { preset: 'meridian', rainEffect: true, ambientFx: true }
 let applyLandCfg: ((cfg: SceneryConfig) => void) | null = null
+export interface VisibleChapters {
+  map: boolean
+  weather: boolean
+  servers: boolean
+}
+
 let defaultServerView: 'cards' | 'list' = 'cards'
 let serverListOptions: ServerListOptions = { groupInAll: false, sort: 'name' }
+let visibleChapters: VisibleChapters = { map: true, weather: true, servers: true }
 let footerExtra = ''
 
 export function setWeather(value: Weather, immediate = false) {
@@ -234,6 +241,51 @@ export function setDefaultServerView(mode: 'cards' | 'list') {
 export function setServerListOptions(opts: ServerListOptions) {
   serverListOptions = { ...serverListOptions, ...opts }
   serversView?.setListOptions(serverListOptions)
+}
+
+function applyChapterVisibility(root: HTMLElement | null) {
+  if (!root) return
+  const map: [string, boolean, string][] = [
+    ['sdMapCh', visibleChapters.map, 'See the map'],
+    ['sdWeatherCh', visibleChapters.weather, 'The weather'],
+    ['sdServersCh', visibleChapters.servers, 'Servers'],
+  ]
+  let firstId = ''
+  let firstLabel = ''
+  let lastSec: HTMLElement | null = null
+  for (const [id, show, label] of map) {
+    const sec = root.querySelector(`#${id}`) as HTMLElement | null
+    const navBtn = root.querySelector(`.sd-chap-nav button[data-to="${id}"]`) as HTMLElement | null
+    if (sec) {
+      sec.hidden = !show
+      sec.classList.remove('sd-last-ch')
+      if (show) lastSec = sec
+    }
+    if (navBtn) navBtn.hidden = !show
+    if (show && !firstId) {
+      firstId = id
+      firstLabel = label
+    }
+  }
+  if (lastSec) lastSec.classList.add('sd-last-ch')
+  const begin = root.querySelector('button.sd-begin') as HTMLElement | null
+  if (begin) {
+    begin.hidden = !firstId
+    if (firstId) {
+      begin.dataset.to = firstId
+      const span = begin.querySelector('span')
+      if (span) span.textContent = t(firstLabel)
+    }
+  }
+}
+
+export function setVisibleChapters(cfg: Partial<VisibleChapters>) {
+  visibleChapters = {
+    map: cfg.map !== false,
+    weather: cfg.weather !== false,
+    servers: cfg.servers !== false,
+  }
+  applyChapterVisibility(app)
 }
 
 function renderFooter(el: HTMLElement | null) {
@@ -420,7 +472,12 @@ function build(): HTMLElement {
         { 'aria-label': t('The weather') },
         chapterHead('II', t('The weather'), t('How much data is moving through all servers, over the last half hour.')),
         h('dl.sd-readouts#sdReadouts'),
-        h('div.sd-ridge', h('canvas#sdRidge', { role: 'img', 'aria-label': t('Throughput of all servers over the last 30 minutes') }), h('p.sd-ridge-note#sdRidgeNote', t('Reading the weather…'))),
+        h(
+          'div.sd-ridge',
+          h('canvas#sdRidge', { role: 'img', 'aria-label': t('Throughput of all servers over the last 30 minutes') }),
+          h('div.sd-ridge-tip#sdRidgeTip', { hidden: true }),
+          h('p.sd-ridge-note#sdRidgeNote', t('Reading the weather…')),
+        ),
       ),
       h(
         'section.sd-ch#sdServersCh',
@@ -456,6 +513,40 @@ function build(): HTMLElement {
   })
   // the panel's credits, as they are
   renderFooter(el.querySelector('#sdFoot') as HTMLElement | null)
+  applyChapterVisibility(el)
+  const ridgeCanvas = el.querySelector('#sdRidge') as HTMLCanvasElement | null
+  if (ridgeCanvas) {
+    const pick = (ev: PointerEvent) => {
+      if (hist.length < 2) return
+      const rect = ridgeCanvas.getBoundingClientRect()
+      if (!rect.width) return
+      const ratio = clamp((ev.clientX - rect.left) / rect.width, 0, 1)
+      const t1 = hist[hist.length - 1][0]
+      const t0 = Math.min(hist[0][0], t1 - 60)
+      const targetT = t0 + ratio * (t1 - t0)
+      let best = 0
+      let bestDist = Infinity
+      for (let i = 0; i < hist.length; i++) {
+        const d = Math.abs(hist[i][0] - targetT)
+        if (d < bestDist) {
+          bestDist = d
+          best = i
+        }
+      }
+      if (ridgeHoverIdx !== best) {
+        ridgeHoverIdx = best
+        drawRidge()
+      }
+    }
+    ridgeCanvas.addEventListener('pointermove', pick)
+    ridgeCanvas.addEventListener('pointerdown', pick)
+    ridgeCanvas.addEventListener('pointerleave', () => {
+      if (ridgeHoverIdx !== null) {
+        ridgeHoverIdx = null
+        drawRidge()
+      }
+    })
+  }
   return el
 }
 
@@ -1623,6 +1714,13 @@ function renderReadouts(p: StatusPayload) {
   clear(box).append(fig(t('Sending now'), rate(up)), fig(t('Receiving now'), rate(dn)), fig(t('Peak, 30 minutes'), rate(peak)), fig(t('Reported traffic'), bytes(p.totals.traffic)))
 }
 
+let ridgeHoverIdx: number | null = null
+
+function hms(ts: number): string {
+  const d = new Date(ts * 1000)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
 function drawRidge() {
   const c = app?.querySelector('#sdRidge') as HTMLCanvasElement | null
   if (!c) return
@@ -1638,8 +1736,12 @@ function drawRidge() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0)
   g.clearRect(0, 0, w, ht)
   const note = app?.querySelector('#sdRidgeNote') as HTMLElement | null
+  const tip = app?.querySelector('#sdRidgeTip') as HTMLElement | null
   if (note) note.hidden = hist.length > 1
-  if (hist.length < 2) return
+  if (hist.length < 2) {
+    if (tip) tip.hidden = true
+    return
+  }
   const t1 = hist[hist.length - 1][0]
   const t0 = Math.min(hist[0][0], t1 - 60)
   const max = Math.max(1, ...hist.map((x) => Math.max(x[1], x[2]))) * 1.15
@@ -1689,6 +1791,62 @@ function drawRidge() {
   }
   ridge(1, 'rgba(150, 162, 160, .30)', 'rgba(60, 68, 66, .10)', 'rgba(205, 214, 212, .55)', false)
   ridge(2, 'rgba(60, 120, 230, .34)', 'rgba(8, 14, 26, .85)', '#8fbaff', true)
+
+  // Interactive hover vertical crosshair & luminous sample markers
+  const pt = ridgeHoverIdx != null ? hist[Math.min(ridgeHoverIdx, hist.length - 1)] : null
+  if (pt) {
+    const px = X(pt[0])
+    const yUp = Y(pt[1])
+    const yDn = Y(pt[2])
+    const lineGrad = g.createLinearGradient(0, 0, 0, ht - 20)
+    lineGrad.addColorStop(0, 'rgba(143, 184, 255, 0)')
+    lineGrad.addColorStop(0.18, 'rgba(143, 184, 255, .55)')
+    lineGrad.addColorStop(0.85, 'rgba(143, 184, 255, .45)')
+    lineGrad.addColorStop(1, 'rgba(143, 184, 255, 0)')
+    g.save()
+    g.strokeStyle = lineGrad
+    g.lineWidth = 1
+    g.beginPath()
+    g.moveTo(px, 4)
+    g.lineTo(px, ht - 20)
+    g.stroke()
+
+    const dot = (y: number, fill: string, glowColor: string) => {
+      g.save()
+      g.shadowColor = glowColor
+      g.shadowBlur = 10
+      g.fillStyle = fill
+      g.beginPath()
+      g.arc(px, y, 3.6, 0, TAU)
+      g.fill()
+      g.strokeStyle = 'rgba(6, 12, 22, .9)'
+      g.lineWidth = 1.2
+      g.stroke()
+      g.restore()
+    }
+    dot(yUp, 'rgba(220, 230, 228, .95)', 'rgba(210, 220, 220, .75)')
+    dot(yDn, '#b5d2ff', 'rgba(70, 130, 245, .95)')
+    g.restore()
+
+    if (tip) {
+      tip.hidden = false
+      clear(tip).append(
+        h('div.sd-rt-time', hms(pt[0])),
+        h('div.sd-rt-row.tot', h('span', t('Moving now')), h('b', rate(pt[1] + pt[2]))),
+        h('div.sd-rt-row.up', h('span', `↑ ${t('Sending')}`), h('b', rate(pt[1]))),
+        h('div.sd-rt-row.dn', h('span', `↓ ${t('Receiving')}`), h('b', rate(pt[2]))),
+      )
+      const tipW = tip.offsetWidth || 168
+      const placeLeft = px > w - tipW - 22
+      const left = clamp(placeLeft ? px - tipW - 14 : px + 14, 6, Math.max(6, w - tipW - 6))
+      const top = clamp(Math.min(yUp, yDn) - 24, 10, Math.max(10, ht - 110))
+      tip.style.left = `${left}px`
+      tip.style.top = `${top}px`
+    }
+  } else if (tip) {
+    tip.hidden = true
+  }
+
   // the time along the bottom, and the top of the scale
   g.fillStyle = 'rgba(236, 232, 223, .55)'
   g.font = '500 10px "Avenir Next", "Helvetica Neue", system-ui, sans-serif'

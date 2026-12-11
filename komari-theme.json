@@ -5,7 +5,7 @@
     "zh-CN": "时间雨晴雨场景、点阵地图、地区聚合、服务器状态总览、内置背景音乐与节点历史详情。参考 Meridian 移植 · by sanqixy",
     "en": "Clear and Timefall scenery with an interactive node map, server overview, built-in music, and history charts. Ported from Meridian · by sanqixy"
   },
-  "version": "0.1.4",
+  "version": "0.2.0",
   "author": "sanqixy",
   "url": "https://github.com/sanqixy-sudo/komari-theme-timefall",
   "preview": "preview.png",
@@ -15,7 +15,7 @@
     "data": [
       {
         "type": "title",
-        "name": { "zh-CN": "站点名称与展示", "en": "Site Title & Branding" }
+        "name": { "zh-CN": "站点名称与章节显隐", "en": "Site Title & Chapters" }
       },
       {
         "key": "custom_title",
@@ -37,6 +37,27 @@
         "type": "string",
         "default": "",
         "help": { "zh-CN": "可选，追加在页面底部的自定义版权说明或备案号。", "en": "Optional custom text appended to the page footer." }
+      },
+      {
+        "key": "show_map_chapter",
+        "name": { "zh-CN": "显示第一章「地图」", "en": "Show Chapter I (Map)" },
+        "type": "switch",
+        "default": true,
+        "help": { "zh-CN": "关闭后隐藏全球点阵地图章节及对应导航点。", "en": "Toggle the interactive dot-matrix world map chapter." }
+      },
+      {
+        "key": "show_weather_chapter",
+        "name": { "zh-CN": "显示第二章「天气（吞吐山脊）」", "en": "Show Chapter II (Throughput Ridge)" },
+        "type": "switch",
+        "default": true,
+        "help": { "zh-CN": "关闭后隐藏全站 30 分钟聚合吞吐山脊图章节及对应导航点。", "en": "Toggle the 30-minute aggregate throughput ridge chapter." }
+      },
+      {
+        "key": "show_servers_chapter",
+        "name": { "zh-CN": "显示第三章「服务器」", "en": "Show Chapter III (Servers)" },
+        "type": "switch",
+        "default": true,
+        "help": { "zh-CN": "关闭后隐藏服务器状态卡片/列表总览章节及对应导航点。", "en": "Toggle the grouped server cards & list overview chapter." }
       },
       {
         "type": "title",
@@ -88,7 +109,7 @@
       },
       {
         "type": "title",
-        "name": { "zh-CN": "背景音乐", "en": "Background Music" }
+        "name": { "zh-CN": "背景音乐与歌单", "en": "Background Music & Playlist" }
       },
       {
         "key": "bgm_enabled",
@@ -109,14 +130,14 @@
         "name": { "zh-CN": "自定义音乐起播时间（秒）", "en": "Custom music start offset (seconds)" },
         "type": "number",
         "default": 0,
-        "help": { "zh-CN": "内置音乐已直接裁剪自原曲第 27 秒起播；此项仅在使用下方「自定义背景音乐 URL」时生效（留 0 从头播放）。", "en": "The built-in track is already trimmed to start at 27s. Applies only when a custom BGM URL is set." }
+        "help": { "zh-CN": "内置音乐已直接裁剪自原曲第 27 秒起播；此项仅在使用下方「自定义背景音乐 / 歌单」时生效（留 0 从头播放）。", "en": "The built-in track is already trimmed to start at 27s. Applies only when custom BGM URLs are set." }
       },
       {
         "key": "bgm_url",
-        "name": { "zh-CN": "自定义背景音乐 URL", "en": "Custom background music URL" },
-        "type": "string",
+        "name": { "zh-CN": "自定义背景音乐 / 歌单（支持多行）", "en": "Custom BGM URL / Playlist (multi-line)" },
+        "type": "richtext",
         "default": "",
-        "help": { "zh-CN": "留空使用主题内置音频；填入 mp3/ogg/m4a 直链可替换为其他背景音乐。", "en": "Leave empty to use the built-in track, or enter a direct audio URL." }
+        "help": { "zh-CN": "留空使用主题内置音频；填入 mp3/ogg/m4a 直链可替换。支持每行一首构成歌单（格式：直链 或 曲名 | 直链），超过一首时底栏自动出现上一首/下一首切换。", "en": "Leave empty for the built-in track. Enter one audio URL per line (or Title | URL) to build a multi-track playlist with Prev/Next controls." }
       },
       {
         "type": "title",
