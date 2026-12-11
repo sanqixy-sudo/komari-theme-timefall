@@ -2,7 +2,7 @@
   "name": "Timefall · 时间雨",
   "short": "Timefall",
   "description": "时间雨晴雨场景、点阵地图、地区聚合、服务器总览、30天可用率与内置音乐。参考 Meridian 移植 · by sanqixy",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "author": "sanqixy",
   "url": "https://github.com/sanqixy-sudo/komari-theme-timefall",
   "preview": "preview.png",
@@ -116,6 +116,28 @@
         "help": { "zh-CN": "打开页面尝试自动播放并平滑淡入（若浏览器拦截自动播放，将在首次点击或按键时无缝唤醒）；访客可在底栏随时静音或调节音量。", "en": "Attempts auto-play with smooth fade-in on load (or resumes on first interaction if blocked). Visitors can mute or adjust volume in the bottom HUD." }
       },
       {
+        "key": "bgm_source",
+        "name": { "zh-CN": "默认音源模式", "en": "Default audio source" },
+        "type": "select",
+        "options": "cdn,local",
+        "default": "cdn",
+        "help": { "zh-CN": "cdn = 默认使用内置 4 首 Death Stranding / Low Roar CDN 歌单（支持切歌连播）；local = 仅使用主题包内置本地单曲（不请求外网）。下方填写自定义歌单时以自定义为准。", "en": "cdn = built-in 4-track jsDelivr playlist; local = bundled offline track only." }
+      },
+      {
+        "key": "bgm_local_fallback",
+        "name": { "zh-CN": "外链超时/失败自动回退本地音乐", "en": "Auto-fallback to local audio on network error/timeout" },
+        "type": "switch",
+        "default": true,
+        "help": { "zh-CN": "开启后，若 CDN 或自定义外链音乐报错或在检测时间内未能缓冲就绪，自动无感切回主题内置本地音频播放。", "en": "Automatically falls back to the bundled local audio if a remote/CDN track fails or stalls past the timeout." }
+      },
+      {
+        "key": "bgm_fallback_timeout",
+        "name": { "zh-CN": "外链缓冲超时检测时间（秒）", "en": "Remote audio timeout (seconds)" },
+        "type": "number",
+        "default": 6,
+        "help": { "zh-CN": "等待外链/CDN 音频缓冲就绪的最长秒数（范围 2–30 秒，默认 6 秒），超时且开启回退开关时自动切换本地音频。", "en": "Seconds to wait for remote/CDN audio before falling back to local audio (2–30s, default 6s)." }
+      },
+      {
         "key": "bgm_volume",
         "name": { "zh-CN": "默认初始音量（0-100）", "en": "Default volume (0-100)" },
         "type": "number",
@@ -127,14 +149,14 @@
         "name": { "zh-CN": "自定义音乐起播时间（秒）", "en": "Custom music start offset (seconds)" },
         "type": "number",
         "default": 0,
-        "help": { "zh-CN": "内置音乐已直接裁剪自原曲第 27 秒起播；此项仅在使用下方「自定义背景音乐 / 歌单」时生效（留 0 从头播放）。", "en": "The built-in track is already trimmed to start at 27s. Applies only when custom BGM URLs are set." }
+        "help": { "zh-CN": "默认首曲已直接裁剪自原曲第 27 秒起播；此项仅在使用下方「自定义背景音乐 / 歌单」时生效（留 0 从头播放）。", "en": "The default opening track is already trimmed to start at 27s. Applies only when custom BGM URLs are set." }
       },
       {
         "key": "bgm_url",
         "name": { "zh-CN": "自定义背景音乐 / 歌单（支持多行）", "en": "Custom BGM URL / Playlist (multi-line)" },
         "type": "richtext",
         "default": "",
-        "help": { "zh-CN": "留空使用主题内置音频；填入 mp3/ogg/m4a 直链可替换。支持每行一首构成歌单（格式：直链 或 曲名 | 直链），超过一首时底栏自动出现上一首/下一首切换。", "en": "Leave empty for the built-in track. Enter one audio URL per line (or Title | URL) to build a multi-track playlist with Prev/Next controls." }
+        "help": { "zh-CN": "留空使用上方默认音源（4 首 CDN 歌单或本地曲目）；填入 mp3/ogg/m4a 直链可替换。支持每行一首构成歌单（格式：直链 或 曲名 | 直链）。", "en": "Leave empty to use the default playlist/track. Enter one audio URL per line (or Title | URL) to build a custom playlist." }
       },
       {
         "type": "title",

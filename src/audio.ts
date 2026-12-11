@@ -1,4 +1,5 @@
 export type BgmState = "playing" | "waiting" | "paused" | "disabled";
+export type BgmSourceMode = "cdn" | "local";
 
 export interface BgmTrack {
   title: string;
@@ -9,7 +10,24 @@ export interface BgmTrack {
 const KEY_MUTED = "timefall.bgm.muted";
 const KEY_VOL = "timefall.bgm.volume";
 const DEFAULT_VOL = 0.45;
+const DEFAULT_TIMEOUT_SEC = 6;
 const FADE_MS = 1400;
+const CDN_BASE = "https://cdn.jsdelivr.net/gh/sanqixy-sudo/komari-theme-timefall@main/assets/bgm/";
+
+const DEFAULT_CDN_TRACKS: BgmTrack[] = [
+  { title: "Don't Be So Serious (27s)", url: `${CDN_BASE}dont-be-so-serious-27s.mp3` },
+  { title: "Bones", url: `${CDN_BASE}bones.mp3` },
+  { title: "Poznań", url: `${CDN_BASE}poznan.mp3` },
+  { title: "Don't Be So Serious", url: `${CDN_BASE}dont-be-so-serious.mp3` },
+];
+
+function localFallbackTrack(): BgmTrack {
+  return {
+    title: "Don't Be So Serious",
+    url: `${import.meta.env.BASE_URL}audio/theme-27s.mp3`,
+    builtin: true,
+  };
+}
 
 function readStorage(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -43,7 +61,7 @@ function titleFromUrl(url: string, index: number): string {
   return `Track ${index + 1}`;
 }
 
-function parsePlaylist(raw: string): BgmTrack[] {
+function parsePlaylist(raw: string, sourceMode: BgmSourceMode): BgmTrack[] {
   const lines = raw
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -59,14 +77,9 @@ function parsePlaylist(raw: string): BgmTrack[] {
       out.push({ title: titleFromUrl(line, out.length), url: line });
     }
   }
-  if (!out.length) {
-    out.push({
-      title: "Timefall",
-      url: `${import.meta.env.BASE_URL}audio/theme-27s.mp3`,
-      builtin: true,
-    });
-  }
-  return out;
+  if (out.length) return out;
+  if (sourceMode === "local") return [localFallbackTrack()];
+  return DEFAULT_CDN_TRACKS.map((t) => ({ ...t }));
 }
 
 export class BgmController {
@@ -76,14 +89,19 @@ export class BgmController {
   private hasStoredVolume = false;
   private userMuted: boolean | null = null;
   private enabled = true;
+  private sourceMode: BgmSourceMode = "cdn";
+  private localFallback = true;
+  private fallbackTimeoutMs = DEFAULT_TIMEOUT_SEC * 1000;
+  private usingLocalFallback = false;
   private rawPlaylist = "";
-  private tracks: BgmTrack[] = parsePlaylist("");
+  private tracks: BgmTrack[] = parsePlaylist("", "cdn");
   private trackIndex = 0;
   private startTime = 0;
   private activeSrc = "";
   private seekAttempted = false;
   private started = false;
   private fadeRaf = 0;
+  private fallbackTimer = 0;
   private unlockBound = false;
   private listeners = new Set<() => void>();
 
@@ -110,15 +128,19 @@ export class BgmController {
   }
 
   get trackCount(): number {
-    return this.tracks.length;
+    return this.usingLocalFallback ? 1 : this.tracks.length;
   }
 
   get currentTrackIndex(): number {
-    return this.trackIndex;
+    return this.usingLocalFallback ? 0 : this.trackIndex;
   }
 
   get currentTrackTitle(): string {
-    return this.tracks[this.trackIndex]?.title || "Timefall";
+    return this.currentTrack().title || "Timefall";
+  }
+
+  get isLocalFallbackActive(): boolean {
+    return this.usingLocalFallback;
   }
 
   onChange(fn: () => void): () => void {
@@ -137,16 +159,52 @@ export class BgmController {
   }
 
   private currentTrack(): BgmTrack {
+    if (this.usingLocalFallback) return localFallbackTrack();
     return this.tracks[this.trackIndex] ?? this.tracks[0];
   }
 
   private effectiveStartTime(): number {
     const tr = this.currentTrack();
-    return !tr.builtin && this.startTime > 0 ? this.startTime : 0;
+    if (tr.builtin || this.usingLocalFallback) return 0;
+    // Default CDN tracks already include the trimmed 27s version first; only apply custom start when user entered custom URLs.
+    return this.rawPlaylist.trim() && this.startTime > 0 ? this.startTime : 0;
   }
 
   private shouldUseNativeLoop(): boolean {
-    return this.tracks.length === 1 && this.effectiveStartTime() <= 0;
+    return this.trackCount === 1 && this.effectiveStartTime() <= 0;
+  }
+
+  private clearFallbackTimer() {
+    if (this.fallbackTimer) {
+      window.clearTimeout(this.fallbackTimer);
+      this.fallbackTimer = 0;
+    }
+  }
+
+  private armFallbackTimer(audio: HTMLAudioElement) {
+    this.clearFallbackTimer();
+    const tr = this.currentTrack();
+    if (!this.localFallback || tr.builtin || this.usingLocalFallback) return;
+    const expectedSrc = tr.url;
+    this.fallbackTimer = window.setTimeout(() => {
+      this.fallbackTimer = 0;
+      if (this.activeSrc !== expectedSrc || this.usingLocalFallback) return;
+      if (this.state === "paused" || this.state === "disabled" || this.state === "waiting") return;
+      if (audio.readyState < 3 && audio.currentTime < 0.2) {
+        this.activateLocalFallback();
+      }
+    }, this.fallbackTimeoutMs);
+  }
+
+  private activateLocalFallback() {
+    if (!this.localFallback || this.usingLocalFallback) return;
+    this.clearFallbackTimer();
+    this.usingLocalFallback = true;
+    this.ensureAudio();
+    this.emit();
+    if (this.userMuted !== true && this.state !== "disabled" && this.state !== "waiting") {
+      void this.tryPlay(true);
+    }
   }
 
   private tryInitialSeekOnce(audio: HTMLAudioElement) {
@@ -176,9 +234,16 @@ export class BgmController {
       a.preload = "auto";
       a.volume = this.volume;
       a.addEventListener("loadedmetadata", () => this.tryInitialSeekOnce(a));
+      a.addEventListener("canplay", () => this.clearFallbackTimer());
+      a.addEventListener("playing", () => this.clearFallbackTimer());
+      a.addEventListener("error", () => {
+        if (!this.currentTrack().builtin && this.localFallback && !this.usingLocalFallback && this.started && this.userMuted !== true) {
+          this.activateLocalFallback();
+        }
+      });
       a.addEventListener("ended", () => {
         if (this.state !== "playing") return;
-        if (this.tracks.length > 1) {
+        if (this.trackCount > 1) {
           this.switchTrack(1, false);
           return;
         }
@@ -269,6 +334,7 @@ export class BgmController {
   private async tryPlay(fade: boolean) {
     const audio = this.ensureAudio();
     this.tryInitialSeekOnce(audio);
+    this.armFallbackTimer(audio);
     try {
       if (fade) audio.volume = 0;
       else audio.volume = this.volume;
@@ -276,8 +342,21 @@ export class BgmController {
       this.unbindUnlock();
       if (fade) this.fadeIn(audio);
       this.setState("playing");
-    } catch {
-      // Blocked by browser autoplay policy: arm first-interaction unlock.
+      if (audio.readyState >= 3) this.clearFallbackTimer();
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : "";
+      if (name === "NotAllowedError") {
+        // Blocked by browser autoplay policy: do not trigger network fallback; wait for first gesture.
+        this.clearFallbackTimer();
+        this.setState("waiting");
+        this.bindUnlock();
+        return;
+      }
+      if (name !== "AbortError" && !this.currentTrack().builtin && this.localFallback && !this.usingLocalFallback) {
+        this.activateLocalFallback();
+        return;
+      }
+      this.clearFallbackTimer();
       this.setState("waiting");
       this.bindUnlock();
     }
@@ -285,6 +364,7 @@ export class BgmController {
 
   private switchTrack(delta: number, userTriggered: boolean) {
     if (this.tracks.length <= 1) return;
+    this.usingLocalFallback = false;
     this.trackIndex = (this.trackIndex + delta + this.tracks.length) % this.tracks.length;
     if (userTriggered) {
       this.userMuted = false;
@@ -304,15 +384,31 @@ export class BgmController {
     this.switchTrack(-1, true);
   }
 
-  configure(opts: { enabled?: boolean; url?: string; defaultVolume?: number; startTime?: number }) {
+  configure(opts: {
+    enabled?: boolean;
+    source?: BgmSourceMode;
+    localFallback?: boolean;
+    fallbackTimeoutSec?: number;
+    url?: string;
+    defaultVolume?: number;
+    startTime?: number;
+  }) {
     const nextEnabled = opts.enabled !== false;
+    const nextSource: BgmSourceMode = opts.source === "local" ? "local" : "cdn";
     const nextRaw = typeof opts.url === "string" ? opts.url.trim() : "";
-    const playlistChanged = nextRaw !== this.rawPlaylist;
+    const playlistChanged = nextRaw !== this.rawPlaylist || nextSource !== this.sourceMode;
     const enabledChanged = nextEnabled !== this.enabled;
     this.enabled = nextEnabled;
+    this.localFallback = opts.localFallback !== false;
+    if (typeof opts.fallbackTimeoutSec === "number" && Number.isFinite(opts.fallbackTimeoutSec)) {
+      this.fallbackTimeoutMs = Math.min(30, Math.max(2, opts.fallbackTimeoutSec)) * 1000;
+    }
+
     if (playlistChanged) {
       this.rawPlaylist = nextRaw;
-      this.tracks = parsePlaylist(nextRaw);
+      this.sourceMode = nextSource;
+      this.usingLocalFallback = false;
+      this.tracks = parsePlaylist(nextRaw, nextSource);
       if (this.trackIndex >= this.tracks.length) this.trackIndex = 0;
     }
 
@@ -337,6 +433,7 @@ export class BgmController {
     }
 
     if (!nextEnabled && this.userMuted === null) {
+      this.clearFallbackTimer();
       this.unbindUnlock();
       this.cancelFade();
       this.audio?.pause();
@@ -384,6 +481,7 @@ export class BgmController {
   pause() {
     this.userMuted = true;
     writeStorage(KEY_MUTED, "1");
+    this.clearFallbackTimer();
     this.unbindUnlock();
     this.cancelFade();
     this.audio?.pause();

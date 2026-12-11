@@ -414,8 +414,12 @@ function applyThemeSettings(info: PublicInfo) {
   setFooterExtra(typeof s.footer_text === "string" ? s.footer_text : "");
   const rawVol = typeof s.bgm_volume === "number" ? s.bgm_volume : typeof s.bgm_volume === "string" && s.bgm_volume.trim() ? Number(s.bgm_volume) : NaN;
   const rawStart = typeof s.bgm_custom_start === "number" ? s.bgm_custom_start : typeof s.bgm_custom_start === "string" && s.bgm_custom_start.trim() ? Number(s.bgm_custom_start) : NaN;
+  const rawTimeout = typeof s.bgm_fallback_timeout === "number" ? s.bgm_fallback_timeout : typeof s.bgm_fallback_timeout === "string" && s.bgm_fallback_timeout.trim() ? Number(s.bgm_fallback_timeout) : NaN;
   bgm.configure({
     enabled: s.bgm_enabled !== false,
+    source: s.bgm_source === "local" ? "local" : "cdn",
+    localFallback: s.bgm_local_fallback !== false,
+    fallbackTimeoutSec: Number.isFinite(rawTimeout) ? rawTimeout : 6,
     url: typeof s.bgm_url === "string" ? s.bgm_url : "",
     defaultVolume: Number.isFinite(rawVol) ? rawVol / 100 : undefined,
     startTime: Number.isFinite(rawStart) && rawStart >= 0 ? rawStart : 0,
