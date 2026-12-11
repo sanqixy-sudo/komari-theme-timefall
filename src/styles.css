@@ -754,12 +754,20 @@ a:hover { text-decoration: underline; }
   text-decoration: none;
 }
 
-/* Seamless bottom transition from Chapter III into footer above the fixed HUD */
+/* Seamless chapter dark veil + bottom transition from Chapter III into footer above the fixed HUD */
+.sd-ch:not(.sd-title) {
+  background: linear-gradient(
+    rgba(5, 9, 15, 0) 0,
+    rgba(5, 9, 15, .72) 80px,
+    rgba(5, 9, 15, .72) calc(100% - 140px),
+    rgba(5, 9, 15, 0) 100%
+  );
+}
 #sdServersCh.sd-ch {
   background: linear-gradient(
     rgba(5, 9, 15, 0) 0,
-    rgba(5, 9, 15, .7) 160px,
-    rgba(5, 9, 15, .7) calc(100% - 160px),
+    rgba(5, 9, 15, .72) 80px,
+    rgba(5, 9, 15, .72) calc(100% - 140px),
     rgba(4, 7, 12, .82) 100%
   );
 }

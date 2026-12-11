@@ -434,8 +434,8 @@ function build(): HTMLElement {
   // chapters: buttons scroll; the bar and the marks follow the reading
   el.addEventListener('click', (e) => {
     const b = (e.target as Element).closest('[data-to]') as HTMLElement | null
-    if (!b) return
-    document.getElementById(b.dataset.to || '')?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' })
+    if (!b || !b.dataset.to) return
+    scrollToChapter(b.dataset.to, true)
   })
   const seen = chapterObserver = new IntersectionObserver(
     (ents) => {
@@ -539,12 +539,26 @@ function tick() {
   setText(app?.querySelector('#sdDate') || null, `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${weekDay(date.getDay())}`)
 }
 
+function scrollToChapter(id: string, smooth = true) {
+  const target = document.getElementById(id)
+  if (!target) return
+  const behavior: ScrollBehavior = smooth && !still() ? 'smooth' : 'auto'
+  if (id === 'sdTitle') {
+    window.scrollTo({ top: 0, behavior })
+    return
+  }
+  const pad = parseFloat(getComputedStyle(target).paddingTop) || 0
+  const inset = Math.max(0, Math.min(86, pad - 44))
+  const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY + inset)
+  window.scrollTo({ top, behavior })
+}
+
 // the views the panel's router shows: the chapters stand for the overview, the servers and the events
 function followView() {
   if (!app) return
   const v = document.body.dataset.view || 'overview'
   const to = v === 'servers' ? 'sdMapCh' : v === 'events' ? 'sdServersCh' : ''
-  if (to) document.getElementById(to)?.scrollIntoView({ block: 'start' })
+  if (to) scrollToChapter(to, false)
 }
 
 export function startStranding(onHistory: (id: number) => void) {
