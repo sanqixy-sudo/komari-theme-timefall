@@ -5,7 +5,7 @@ import "./styles.css";
 import { currentLang, detectBrowserLang, langs, normalizeLang, setLang, t, type Lang } from "./meridian/i18n";
 import { readColors } from "./meridian/status/chart";
 import type { SeriesPayload } from "./meridian/status/details";
-import { h } from "./meridian/status/dom";
+import { h, s } from "./meridian/status/dom";
 import {
   loadHistory,
   refreshStrandingLang,
@@ -136,11 +136,22 @@ function buildMusicMenu() {
   const eq = h("span.sd-eq", { "aria-hidden": "true" }, h("i"), h("i"), h("i"));
   const toggleBtn = h("button", { type: "button", onclick: () => bgm.toggle() }) as HTMLButtonElement;
   const trackName = h("span.sd-bgm-tname");
+  const shuffleIcon = s(
+    "svg",
+    { viewBox: "0 0 24 24", width: "12", height: "12", fill: "none", stroke: "currentColor", "stroke-width": "1.9", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" },
+    s("path", { d: "M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" }),
+  );
+  const shuffleBtn = h(
+    "button.sd-bgm-shuf",
+    { type: "button", "aria-label": t("Shuffle"), title: t("Shuffle"), onclick: () => bgm.toggleShuffle() },
+    shuffleIcon,
+  ) as HTMLButtonElement;
   const trackRow = h(
     "div.sd-bgm-track",
     trackName,
     h(
       "div.sd-bgm-nav",
+      shuffleBtn,
       h("button", { type: "button", "aria-label": t("Previous"), title: t("Previous"), onclick: () => bgm.prev() }, "‹"),
       h("button", { type: "button", "aria-label": t("Next"), title: t("Next"), onclick: () => bgm.next() }, "›"),
     ),
@@ -182,6 +193,7 @@ function buildMusicMenu() {
     toggleBtn.setAttribute("aria-pressed", String(playing));
     toggleBtn.textContent = playing ? t("Pause music") : t("Play music");
     trackRow.hidden = bgm.trackCount <= 1;
+    shuffleBtn.setAttribute("aria-pressed", String(bgm.isShuffle));
     if (bgm.trackCount > 1) {
       trackName.textContent = `${bgm.currentTrackIndex + 1}/${bgm.trackCount} · ${bgm.currentTrackTitle}`;
       trackName.title = bgm.currentTrackTitle;
@@ -420,6 +432,7 @@ function applyThemeSettings(info: PublicInfo) {
     source: s.bgm_source === "local" ? "local" : "cdn",
     localFallback: s.bgm_local_fallback !== false,
     fallbackTimeoutSec: Number.isFinite(rawTimeout) ? rawTimeout : 6,
+    shuffle: s.bgm_shuffle === true,
     url: typeof s.bgm_url === "string" ? s.bgm_url : "",
     defaultVolume: Number.isFinite(rawVol) ? rawVol / 100 : undefined,
     startTime: Number.isFinite(rawStart) && rawStart >= 0 ? rawStart : 0,

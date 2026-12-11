@@ -220,9 +220,16 @@ a:hover { text-decoration: underline; }
   font-size: 13px;
   line-height: 1;
 }
+.sd-tools .tool-menu .sd-bgm-nav button::after { display: none; }
 .sd-tools .tool-menu .sd-bgm-nav button:hover {
   border-color: var(--sd-blue-lit);
   color: #fff;
+}
+.sd-tools .tool-menu .sd-bgm-nav button[aria-pressed="true"] {
+  border-color: var(--sd-blue-lit);
+  color: var(--sd-blue-lit);
+  background: rgba(58, 116, 220, .2);
+  box-shadow: inset 0 0 8px rgba(70, 130, 245, .35);
 }
 
 .sd-bgm-hint {

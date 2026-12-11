@@ -9,6 +9,7 @@ export interface BgmTrack {
 
 const KEY_MUTED = "timefall.bgm.muted";
 const KEY_VOL = "timefall.bgm.volume";
+const KEY_SHUFFLE = "timefall.bgm.shuffle";
 const DEFAULT_VOL = 0.45;
 const DEFAULT_TIMEOUT_SEC = 6;
 const FADE_MS = 1400;
@@ -96,6 +97,10 @@ export class BgmController {
   private rawPlaylist = "";
   private tracks: BgmTrack[] = parsePlaylist("", "cdn");
   private trackIndex = 0;
+  private shuffle = false;
+  private hasStoredShuffle = false;
+  private shuffleBag: number[] = [];
+  private history: number[] = [];
   private startTime = 0;
   private activeSrc = "";
   private seekAttempted = false;
@@ -117,6 +122,11 @@ export class BgmController {
     const savedMuted = readStorage(KEY_MUTED);
     if (savedMuted === "1") this.userMuted = true;
     else if (savedMuted === "0") this.userMuted = false;
+    const savedShuffle = readStorage(KEY_SHUFFLE);
+    if (savedShuffle === "1" || savedShuffle === "0") {
+      this.shuffle = savedShuffle === "1";
+      this.hasStoredShuffle = true;
+    }
   }
 
   get currentState(): BgmState {
@@ -141,6 +151,10 @@ export class BgmController {
 
   get isLocalFallbackActive(): boolean {
     return this.usingLocalFallback;
+  }
+
+  get isShuffle(): boolean {
+    return this.shuffle;
   }
 
   onChange(fn: () => void): () => void {
@@ -362,10 +376,36 @@ export class BgmController {
     }
   }
 
+  private pickShuffleIndex(exclude: number): number {
+    const n = this.tracks.length;
+    if (n <= 1) return 0;
+    this.shuffleBag = this.shuffleBag.filter((idx) => idx >= 0 && idx < n && idx !== exclude);
+    if (!this.shuffleBag.length) {
+      for (let i = 0; i < n; i++) {
+        if (i !== exclude) this.shuffleBag.push(i);
+      }
+      for (let i = this.shuffleBag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [this.shuffleBag[i], this.shuffleBag[j]] = [this.shuffleBag[j], this.shuffleBag[i]];
+      }
+    }
+    return this.shuffleBag.pop() ?? 0;
+  }
+
   private switchTrack(delta: number, userTriggered: boolean) {
     if (this.tracks.length <= 1) return;
     this.usingLocalFallback = false;
-    this.trackIndex = (this.trackIndex + delta + this.tracks.length) % this.tracks.length;
+    if (this.shuffle) {
+      if (delta < 0 && this.history.length) {
+        this.trackIndex = this.history.pop()!;
+      } else {
+        this.history.push(this.trackIndex);
+        if (this.history.length > 30) this.history.shift();
+        this.trackIndex = this.pickShuffleIndex(this.trackIndex);
+      }
+    } else {
+      this.trackIndex = (this.trackIndex + delta + this.tracks.length) % this.tracks.length;
+    }
     if (userTriggered) {
       this.userMuted = false;
       writeStorage(KEY_MUTED, "0");
@@ -384,11 +424,20 @@ export class BgmController {
     this.switchTrack(-1, true);
   }
 
+  toggleShuffle() {
+    this.shuffle = !this.shuffle;
+    this.hasStoredShuffle = true;
+    this.shuffleBag = [];
+    writeStorage(KEY_SHUFFLE, this.shuffle ? "1" : "0");
+    this.emit();
+  }
+
   configure(opts: {
     enabled?: boolean;
     source?: BgmSourceMode;
     localFallback?: boolean;
     fallbackTimeoutSec?: number;
+    shuffle?: boolean;
     url?: string;
     defaultVolume?: number;
     startTime?: number;
@@ -400,6 +449,10 @@ export class BgmController {
     const enabledChanged = nextEnabled !== this.enabled;
     this.enabled = nextEnabled;
     this.localFallback = opts.localFallback !== false;
+    if (!this.hasStoredShuffle && typeof opts.shuffle === "boolean" && opts.shuffle !== this.shuffle) {
+      this.shuffle = opts.shuffle;
+      this.shuffleBag = [];
+    }
     if (typeof opts.fallbackTimeoutSec === "number" && Number.isFinite(opts.fallbackTimeoutSec)) {
       this.fallbackTimeoutMs = Math.min(30, Math.max(2, opts.fallbackTimeoutSec)) * 1000;
     }
@@ -409,7 +462,13 @@ export class BgmController {
       this.sourceMode = nextSource;
       this.usingLocalFallback = false;
       this.tracks = parsePlaylist(nextRaw, nextSource);
+      this.shuffleBag = [];
+      this.history = [];
       if (this.trackIndex >= this.tracks.length) this.trackIndex = 0;
+    }
+
+    if (!this.started && this.shuffle && this.tracks.length > 1) {
+      this.trackIndex = Math.floor(Math.random() * this.tracks.length);
     }
 
     if (typeof opts.startTime === "number" && Number.isFinite(opts.startTime) && opts.startTime >= 0) {

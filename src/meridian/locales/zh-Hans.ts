@@ -151,6 +151,7 @@ const dict: Record<string, string> = {
   "Sent and received per second": "每秒发送与接收速率",
   "Server": "服务器",
   "Servers": "服务器",
+  "Shuffle": "随机播放",
   "Share of the processor in use": "处理器使用占比",
   "Show {name}": "显示 {name}",
   "Sign in": "登录",

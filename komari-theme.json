@@ -2,7 +2,7 @@
   "name": "Timefall · 时间雨",
   "short": "Timefall",
   "description": "时间雨晴雨场景、点阵地图、地区聚合、服务器总览、30天可用率与内置音乐。参考 Meridian 移植 · by sanqixy",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "author": "sanqixy",
   "url": "https://github.com/sanqixy-sudo/komari-theme-timefall",
   "preview": "preview.png",
@@ -122,6 +122,13 @@
         "options": "cdn,local",
         "default": "cdn",
         "help": { "zh-CN": "cdn = 默认使用内置 4 首 Death Stranding / Low Roar CDN 歌单（支持切歌连播）；local = 仅使用主题包内置本地单曲（不请求外网）。下方填写自定义歌单时以自定义为准。", "en": "cdn = built-in 4-track jsDelivr playlist; local = bundled offline track only." }
+      },
+      {
+        "key": "bgm_shuffle",
+        "name": { "zh-CN": "默认开启随机播放", "en": "Shuffle playlist by default" },
+        "type": "switch",
+        "default": false,
+        "help": { "zh-CN": "开启后在多曲目歌单中随机选择首曲并随机连播（避免连续重复）；访客可在底栏音乐控台随时点击随机按钮切换。", "en": "Randomizes starting track and playback order for multi-track playlists (non-repeating). Visitors can also toggle shuffle in the HUD." }
       },
       {
         "key": "bgm_local_fallback",
