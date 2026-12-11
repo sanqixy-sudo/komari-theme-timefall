@@ -252,14 +252,18 @@ function applyChapterVisibility(root: HTMLElement | null) {
   ]
   let firstId = ''
   let firstLabel = ''
+  let firstSec: HTMLElement | null = null
   let lastSec: HTMLElement | null = null
   for (const [id, show, label] of map) {
     const sec = root.querySelector(`#${id}`) as HTMLElement | null
     const navBtn = root.querySelector(`.sd-chap-nav button[data-to="${id}"]`) as HTMLElement | null
     if (sec) {
       sec.hidden = !show
-      sec.classList.remove('sd-last-ch')
-      if (show) lastSec = sec
+      sec.classList.remove('sd-first-ch', 'sd-last-ch')
+      if (show) {
+        if (!firstSec) firstSec = sec
+        lastSec = sec
+      }
     }
     if (navBtn) navBtn.hidden = !show
     if (show && !firstId) {
@@ -267,6 +271,7 @@ function applyChapterVisibility(root: HTMLElement | null) {
       firstLabel = label
     }
   }
+  if (firstSec) firstSec.classList.add('sd-first-ch')
   if (lastSec) lastSec.classList.add('sd-last-ch')
   const begin = root.querySelector('button.sd-begin') as HTMLElement | null
   if (begin) {

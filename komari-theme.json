@@ -5,7 +5,7 @@
     "zh-CN": "时间雨晴雨场景、点阵地图、地区聚合、服务器状态总览、内置背景音乐与节点历史详情。参考 Meridian 移植 · by sanqixy",
     "en": "Clear and Timefall scenery with an interactive node map, server overview, built-in music, and history charts. Ported from Meridian · by sanqixy"
   },
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "sanqixy",
   "url": "https://github.com/sanqixy-sudo/komari-theme-timefall",
   "preview": "preview.png",

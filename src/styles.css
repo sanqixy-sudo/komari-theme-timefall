@@ -839,21 +839,50 @@ a:hover { text-decoration: underline; }
 .sd-rt-row.up b { color: #d3dedc; }
 .sd-rt-row.dn b { color: var(--sd-blue-lit); }
 
-/* Seamless chapter dark veil + bottom transition from last visible chapter into footer above the fixed HUD */
+/* Soft breathing veil between chapters (eased multi-stop gradients, min opacity 0.48 so seams never flash white) */
 .sd-ch:not(.sd-title) {
   background: linear-gradient(
-    rgba(5, 9, 15, 0) 0,
-    rgba(5, 9, 15, .72) 80px,
-    rgba(5, 9, 15, .72) calc(100% - 140px),
-    rgba(5, 9, 15, 0) 100%
+    rgba(5, 9, 15, .48) 0,
+    rgba(5, 9, 15, .54) 48px,
+    rgba(5, 9, 15, .64) 105px,
+    rgba(5, 9, 15, .72) 170px,
+    rgba(5, 9, 15, .72) calc(100% - 170px),
+    rgba(5, 9, 15, .64) calc(100% - 105px),
+    rgba(5, 9, 15, .54) calc(100% - 48px),
+    rgba(5, 9, 15, .48) 100%
   );
 }
-.sd-ch.sd-last-ch,
-#sdServersCh.sd-ch {
+.sd-ch.sd-first-ch {
   background: linear-gradient(
     rgba(5, 9, 15, 0) 0,
-    rgba(5, 9, 15, .72) 80px,
-    rgba(5, 9, 15, .72) calc(100% - 140px),
+    rgba(5, 9, 15, .20) 32px,
+    rgba(5, 9, 15, .46) 72px,
+    rgba(5, 9, 15, .64) 115px,
+    rgba(5, 9, 15, .72) 160px,
+    rgba(5, 9, 15, .72) calc(100% - 170px),
+    rgba(5, 9, 15, .64) calc(100% - 105px),
+    rgba(5, 9, 15, .54) calc(100% - 48px),
+    rgba(5, 9, 15, .48) 100%
+  );
+}
+.sd-ch.sd-last-ch {
+  background: linear-gradient(
+    rgba(5, 9, 15, .48) 0,
+    rgba(5, 9, 15, .54) 48px,
+    rgba(5, 9, 15, .64) 105px,
+    rgba(5, 9, 15, .72) 170px,
+    rgba(5, 9, 15, .72) calc(100% - 150px),
+    rgba(4, 7, 12, .82) 100%
+  );
+}
+.sd-ch.sd-first-ch.sd-last-ch {
+  background: linear-gradient(
+    rgba(5, 9, 15, 0) 0,
+    rgba(5, 9, 15, .20) 32px,
+    rgba(5, 9, 15, .46) 72px,
+    rgba(5, 9, 15, .64) 115px,
+    rgba(5, 9, 15, .72) 160px,
+    rgba(5, 9, 15, .72) calc(100% - 150px),
     rgba(4, 7, 12, .82) 100%
   );
 }
