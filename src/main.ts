@@ -12,6 +12,7 @@ import {
   setDefaultServerView,
   setFooterExtra,
   setScenery,
+  setServerListOptions,
   setWeather,
   startStranding,
   strandingUpdate,
@@ -383,13 +384,19 @@ function applyThemeSettings(info: PublicInfo) {
     } catch { /* ignore */ }
   }
   setDefaultServerView(s.default_server_view === "list" ? "list" : "cards");
+  setServerListOptions({
+    groupInAll: s.server_all_grouping === true,
+    sort: s.server_sort === "weight" ? "weight" : "name",
+  });
   setWarnThreshold(s.warn_threshold);
   setFooterExtra(typeof s.footer_text === "string" ? s.footer_text : "");
   const rawVol = typeof s.bgm_volume === "number" ? s.bgm_volume : typeof s.bgm_volume === "string" && s.bgm_volume.trim() ? Number(s.bgm_volume) : NaN;
+  const rawStart = typeof s.bgm_start_time === "number" ? s.bgm_start_time : typeof s.bgm_start_time === "string" && s.bgm_start_time.trim() ? Number(s.bgm_start_time) : NaN;
   bgm.configure({
     enabled: s.bgm_enabled !== false,
     url: typeof s.bgm_url === "string" ? s.bgm_url : "",
     defaultVolume: Number.isFinite(rawVol) ? rawVol / 100 : undefined,
+    startTime: Number.isFinite(rawStart) && rawStart >= 0 ? rawStart : 27,
   });
   bgm.start();
 }

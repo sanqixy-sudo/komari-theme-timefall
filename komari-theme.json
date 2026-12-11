@@ -5,7 +5,7 @@
     "zh-CN": "时间雨晴雨场景、点阵地图、地区聚合、服务器状态总览、内置背景音乐与节点历史详情。参考 Meridian 移植 · by sanqixy",
     "en": "Clear and Timefall scenery with an interactive node map, server overview, built-in music, and history charts. Ported from Meridian · by sanqixy"
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "sanqixy",
   "url": "https://github.com/sanqixy-sudo/komari-theme-timefall",
   "preview": "preview.png",
@@ -105,6 +105,13 @@
         "help": { "zh-CN": "首次访问时的默认播放音量百分比（访客在页面中手动调节后将优先保留访客设置）。", "en": "Initial playback volume percentage for new visitors." }
       },
       {
+        "key": "bgm_start_time",
+        "name": { "zh-CN": "音乐起播时间（秒）", "en": "Music start offset (seconds)" },
+        "type": "number",
+        "default": 27,
+        "help": { "zh-CN": "默认从第 27 秒开始播放（循环重播亦从此位置起播）；若替换为自定义音乐可设为 0。", "en": "Playback starts and loops from this offset in seconds (default 27s for the built-in track; set to 0 for custom tracks)." }
+      },
+      {
         "key": "bgm_url",
         "name": { "zh-CN": "自定义背景音乐 URL", "en": "Custom background music URL" },
         "type": "string",
@@ -147,6 +154,21 @@
         "options": "cards,list",
         "default": "cards",
         "help": { "zh-CN": "cards = 三列网格卡片；list = 紧凑数据表格。访客手动切换后会在当前浏览器记住选择。", "en": "cards = 3-column card grid; list = compact table view." }
+      },
+      {
+        "key": "server_all_grouping",
+        "name": { "zh-CN": "「全部」视图按分组分块展示", "en": "Split servers by group in \"All\" view" },
+        "type": "switch",
+        "default": false,
+        "help": { "zh-CN": "默认关闭：选中「全部」时直接连续平铺全部节点（仍可通过上方分组标签筛选）；开启后在「全部」视图内按分组标题分段展示。", "en": "Off by default: shows a single continuous grid/list under \"All\" (group tabs still filter). Enable to divide \"All\" into per-group sections." }
+      },
+      {
+        "key": "server_sort",
+        "name": { "zh-CN": "服务器排序方式", "en": "Server sort order" },
+        "type": "select",
+        "options": "name,weight",
+        "default": "name",
+        "help": { "zh-CN": "name = 按节点名称 A-Z 自然排序（默认）；weight = 按 Komari 后台节点权重升序排列。", "en": "name = natural A–Z order by server name (default); weight = Komari admin ascending weight order." }
       },
       {
         "key": "warn_threshold",

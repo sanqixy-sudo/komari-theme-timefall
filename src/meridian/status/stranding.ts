@@ -18,7 +18,7 @@ import { type Land, type SceneryConfig, landImage } from './sdland'
 import { clear, h, s, setText } from './dom'
 import { availText, bytes, dur, hm, isoLong, isoMD, localTime, now, nowDate, pad, pctText, placeOf, rate, regionName, weekDay } from './fmt'
 import type { StatusPayload, StatusServer } from './types'
-import { createServersView, type ServersView } from '../../servers'
+import { createServersView, type ServerListOptions, type ServersView } from '../../servers'
 
 const on = () => document.documentElement.dataset.theme === 'stranding'
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -212,6 +212,7 @@ let firstStatusSeen = false
 let sceneryCfg: SceneryConfig & { ambientFx?: boolean } = { preset: 'meridian', rainEffect: true, ambientFx: true }
 let applyLandCfg: ((cfg: SceneryConfig) => void) | null = null
 let defaultServerView: 'cards' | 'list' = 'cards'
+let serverListOptions: ServerListOptions = { groupInAll: false, sort: 'name' }
 let footerExtra = ''
 
 export function setWeather(value: Weather, immediate = false) {
@@ -228,6 +229,11 @@ export function setScenery(cfg: SceneryConfig & { ambientFx?: boolean }) {
 export function setDefaultServerView(mode: 'cards' | 'list') {
   defaultServerView = mode
   serversView?.setDefaultView(mode)
+}
+
+export function setServerListOptions(opts: ServerListOptions) {
+  serverListOptions = { ...serverListOptions, ...opts }
+  serversView?.setListOptions(serverListOptions)
 }
 
 function renderFooter(el: HTMLElement | null) {
@@ -420,7 +426,7 @@ function build(): HTMLElement {
         'section.sd-ch#sdServersCh',
         { 'aria-label': t('Servers') },
         chapterHead('III', t('Servers'), t('Live status, resource load, and throughput across every node. Select a server for full history.')),
-        (serversView = createServersView(openHistory, defaultServerView)).el,
+        (serversView = createServersView(openHistory, defaultServerView, serverListOptions)).el,
       ),
       h('footer.sd-foot#sdFoot'),
     ),

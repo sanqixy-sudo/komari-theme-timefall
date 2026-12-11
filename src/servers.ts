@@ -45,18 +45,32 @@ function groupNameOf(sv: StatusServer): string {
   return getNodeMeta(sv.id)?.group?.trim() || "";
 }
 
+export type ServerSortMode = "name" | "weight";
+
+export interface ServerListOptions {
+  groupInAll?: boolean;
+  sort?: ServerSortMode;
+}
+
 export interface ServersView {
   el: HTMLElement;
   setDefaultView(mode: ViewMode): void;
+  setListOptions(opts: ServerListOptions): void;
   update(p: StatusPayload, level: (sv: StatusServer) => string): void;
 }
 
-export function createServersView(onOpen: (id: number) => void, defaultView: ViewMode = "cards"): ServersView {
+export function createServersView(
+  onOpen: (id: number) => void,
+  defaultView: ViewMode = "cards",
+  initialOpts: ServerListOptions = {},
+): ServersView {
   let selectedGroup: string | null = null;
   let statusFilter: StatusFilter = "all";
   let query = "";
   let hasStoredView = readView() !== null;
   let viewMode: ViewMode = readView() ?? defaultView;
+  let groupInAll = initialOpts.groupInAll === true;
+  let sortMode: ServerSortMode = initialOpts.sort === "weight" ? "weight" : "name";
   let lastPayload: StatusPayload | null = null;
   let lastLevel: (sv: StatusServer) => string = () => "good";
 
@@ -384,15 +398,20 @@ export function createServersView(onOpen: (id: number) => void, defaultView: Vie
       return;
     }
 
-    // Match Komari Admin node ordering: ascending weight, then name.
+    // Sort by A-Z name (default) or Komari ascending weight.
+    const byName = (a: StatusServer, b: StatusServer) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
     const sorted = [...filtered].sort((a, b) => {
-      const dw = (getNodeMeta(a.id)?.weight ?? 0) - (getNodeMeta(b.id)?.weight ?? 0);
-      return dw !== 0 ? dw : a.name.localeCompare(b.name);
+      if (sortMode === "weight") {
+        const dw = (getNodeMeta(a.id)?.weight ?? 0) - (getNodeMeta(b.id)?.weight ?? 0);
+        return dw !== 0 ? dw : byName(a, b);
+      }
+      return byName(a, b);
     });
 
     const hasAnyGroups = servers.some((s) => groupNameOf(s) !== "");
     const buckets = new Map<string, StatusServer[]>();
-    if (hasAnyGroups && !selectedGroup) {
+    if (groupInAll && hasAnyGroups && !selectedGroup) {
       for (const sv of sorted) {
         const key = groupNameOf(sv) || "__ungrouped__";
         buckets.set(key, [...(buckets.get(key) ?? []), sv]);
@@ -444,6 +463,14 @@ export function createServersView(onOpen: (id: number) => void, defaultView: Vie
         renderControls();
         renderList();
       }
+    },
+    setListOptions(opts) {
+      const nextGroup = opts.groupInAll === true;
+      const nextSort: ServerSortMode = opts.sort === "weight" ? "weight" : "name";
+      if (nextGroup === groupInAll && nextSort === sortMode) return;
+      groupInAll = nextGroup;
+      sortMode = nextSort;
+      if (lastPayload) renderList();
     },
     update(p, level) {
       lastPayload = p;
