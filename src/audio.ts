@@ -13,6 +13,19 @@ function writeStorage(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* ignore private mode */ }
 }
 
+function canSeekTo(audio: HTMLAudioElement, target: number): boolean {
+  try {
+    for (let i = 0; i < audio.seekable.length; i++) {
+      if (audio.seekable.start(i) <= target && target <= audio.seekable.end(i)) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 export class BgmController {
   private audio: HTMLAudioElement | null = null;
   private state: BgmState = "paused";
@@ -21,9 +34,9 @@ export class BgmController {
   private userMuted: boolean | null = null;
   private enabled = true;
   private customUrl = "";
-  private startTime = 27;
+  private startTime = 0;
   private activeSrc = "";
-  private hasSeekedInitial = false;
+  private seekAttempted = false;
   private started = false;
   private fadeRaf = 0;
   private unlockBound = false;
@@ -66,61 +79,66 @@ export class BgmController {
     this.emit();
   }
 
-  private resolvedSrc(): string {
-    const base = this.customUrl.trim() || `${import.meta.env.BASE_URL}audio/theme.mp3`;
-    if (this.startTime > 0 && !base.includes("#")) {
-      return `${base}#t=${Math.floor(this.startTime)}`;
-    }
-    return base;
+  private effectiveStartTime(): number {
+    return this.customUrl.trim() && this.startTime > 0 ? this.startTime : 0;
   }
 
-  private applyStartSeek(audio: HTMLAudioElement) {
-    if (this.hasSeekedInitial || this.startTime <= 0) return;
-    if (audio.readyState < 1) return;
-    const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Infinity;
-    const target = dur < Infinity ? Math.min(this.startTime, Math.max(0, dur - 1)) : this.startTime;
-    if (audio.currentTime >= target - 0.5) {
-      this.hasSeekedInitial = true;
+  private resolvedSrc(): string {
+    return this.customUrl.trim() || `${import.meta.env.BASE_URL}audio/theme.mp3`;
+  }
+
+  private tryInitialSeekOnce(audio: HTMLAudioElement) {
+    if (this.seekAttempted) return;
+    const offset = this.effectiveStartTime();
+    if (offset <= 0) {
+      this.seekAttempted = true;
       return;
     }
+    if (audio.readyState < 1) return;
+    this.seekAttempted = true;
+    const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Infinity;
+    const target = dur < Infinity ? Math.min(offset, Math.max(0, dur - 1)) : offset;
+    if (target <= 0 || !canSeekTo(audio, target)) return;
     try {
       audio.currentTime = target;
-      if (audio.currentTime >= target - 0.5) {
-        this.hasSeekedInitial = true;
-      }
     } catch {
-      /* retry once media is seekable */
+      /* server does not support seeking; play cleanly from 0 */
     }
   }
 
   private ensureAudio(): HTMLAudioElement {
     const src = this.resolvedSrc();
+    const offset = this.effectiveStartTime();
     if (!this.audio) {
       const a = new Audio();
-      a.loop = this.startTime <= 0;
+      a.loop = offset <= 0;
       a.preload = "auto";
       a.volume = this.volume;
-      a.addEventListener("loadedmetadata", () => this.applyStartSeek(a));
-      a.addEventListener("canplay", () => this.applyStartSeek(a));
-      a.addEventListener("playing", () => this.applyStartSeek(a));
+      a.addEventListener("loadedmetadata", () => this.tryInitialSeekOnce(a));
       a.addEventListener("ended", () => {
-        if (this.startTime > 0 && this.state === "playing") {
+        const curOffset = this.effectiveStartTime();
+        if (curOffset > 0 && this.state === "playing") {
           const dur = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : Infinity;
-          a.currentTime = dur < Infinity ? Math.min(this.startTime, Math.max(0, dur - 1)) : this.startTime;
+          const target = dur < Infinity ? Math.min(curOffset, Math.max(0, dur - 1)) : curOffset;
+          if (canSeekTo(a, target)) {
+            try { a.currentTime = target; } catch { /* ignore */ }
+          } else {
+            try { a.currentTime = 0; } catch { /* ignore */ }
+          }
           void a.play().catch(() => {});
         }
       });
       a.addEventListener("play", () => this.setState("playing"));
       a.addEventListener("pause", () => {
-        if (a.ended && this.startTime > 0) return;
+        if (a.ended && this.effectiveStartTime() > 0) return;
         if (this.state === "playing") this.setState(this.userMuted === true ? "paused" : this.enabled ? "paused" : "disabled");
       });
       this.audio = a;
     }
-    this.audio.loop = this.startTime <= 0;
+    this.audio.loop = offset <= 0;
     if (this.activeSrc !== src) {
       this.activeSrc = src;
-      this.hasSeekedInitial = false;
+      this.seekAttempted = false;
       this.audio.src = src;
     }
     return this.audio;
@@ -184,12 +202,11 @@ export class BgmController {
 
   private async tryPlay(fade: boolean) {
     const audio = this.ensureAudio();
-    this.applyStartSeek(audio);
+    this.tryInitialSeekOnce(audio);
     try {
       if (fade) audio.volume = 0;
       else audio.volume = this.volume;
       await audio.play();
-      this.applyStartSeek(audio);
       this.unbindUnlock();
       if (fade) this.fadeIn(audio);
       this.setState("playing");
@@ -210,7 +227,7 @@ export class BgmController {
 
     if (typeof opts.startTime === "number" && Number.isFinite(opts.startTime) && opts.startTime >= 0) {
       this.startTime = opts.startTime;
-      if (this.audio) this.audio.loop = this.startTime <= 0;
+      if (this.audio) this.audio.loop = this.effectiveStartTime() <= 0;
     }
 
     if (!this.hasStoredVolume && typeof opts.defaultVolume === "number" && Number.isFinite(opts.defaultVolume)) {

@@ -5,7 +5,7 @@
     "zh-CN": "时间雨晴雨场景、点阵地图、地区聚合、服务器状态总览、内置背景音乐与节点历史详情。参考 Meridian 移植 · by sanqixy",
     "en": "Clear and Timefall scenery with an interactive node map, server overview, built-in music, and history charts. Ported from Meridian · by sanqixy"
   },
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "sanqixy",
   "url": "https://github.com/sanqixy-sudo/komari-theme-timefall",
   "preview": "preview.png",
@@ -105,11 +105,11 @@
         "help": { "zh-CN": "首次访问时的默认播放音量百分比（访客在页面中手动调节后将优先保留访客设置）。", "en": "Initial playback volume percentage for new visitors." }
       },
       {
-        "key": "bgm_start_time",
-        "name": { "zh-CN": "音乐起播时间（秒）", "en": "Music start offset (seconds)" },
+        "key": "bgm_custom_start",
+        "name": { "zh-CN": "自定义音乐起播时间（秒）", "en": "Custom music start offset (seconds)" },
         "type": "number",
-        "default": 27,
-        "help": { "zh-CN": "默认从第 27 秒开始播放（循环重播亦从此位置起播）；若替换为自定义音乐可设为 0。", "en": "Playback starts and loops from this offset in seconds (default 27s for the built-in track; set to 0 for custom tracks)." }
+        "default": 0,
+        "help": { "zh-CN": "内置音乐已直接裁剪自原曲第 27 秒起播；此项仅在使用下方「自定义背景音乐 URL」时生效（留 0 从头播放）。", "en": "The built-in track is already trimmed to start at 27s. Applies only when a custom BGM URL is set." }
       },
       {
         "key": "bgm_url",
