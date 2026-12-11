@@ -84,7 +84,7 @@ export class BgmController {
   }
 
   private resolvedSrc(): string {
-    return this.customUrl.trim() || `${import.meta.env.BASE_URL}audio/theme.mp3`;
+    return this.customUrl.trim() || `${import.meta.env.BASE_URL}audio/theme-27s.mp3`;
   }
 
   private tryInitialSeekOnce(audio: HTMLAudioElement) {
