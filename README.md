@@ -1,0 +1,121 @@
+# Timefall · 时间雨 — Komari 监控主题
+
+<p align="center">
+  <img src="docs/screenshots/hero-timefall.png" alt="Timefall Theme Hero Preview" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/sanqixy-sudo/komari-theme-timefall/releases"><img src="https://img.shields.io/github/v/release/sanqixy-sudo/komari-theme-timefall?style=flat-square&color=3a74dc" alt="Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square" alt="AGPL-3.0 License" /></a>
+  <a href="https://github.com/komari-monitor/komari"><img src="https://img.shields.io/badge/Komari-Theme-0a0e14?style=flat-square" alt="Komari Theme" /></a>
+  <a href="https://github.com/Dokoyamo-Lisa/Meridian"><img src="https://img.shields.io/badge/Ported%20from-Meridian%20Stranding-1b4597?style=flat-square" alt="Ported from Meridian" /></a>
+</p>
+
+**Timefall（时间雨）** 是一款为 [Komari Monitor](https://github.com/komari-monitor/komari) 打造的沉浸式监控前端主题，by **sanqixy**。
+
+> 本主题界面设计、章节交互、点阵地图、晴雨动态场景与图表体系参考自开源项目 **[Dokoyamo-Lisa/Meridian](https://github.com/Dokoyamo-Lisa/Meridian)** 的 **Stranding** 状态页（commit `ab0adf81173b30f1f04121bb2b82879a587dcccd`）移植，并结合 Komari 的实时状态、历史指标、Ping 延迟、分组排序与托管主题配置进行了完整适配与扩展。
+
+---
+
+## 视觉预览
+
+### 首页场景（时间雨 / 晴天山谷自动或手动切换）
+
+| 时间雨场景（默认 / 节点离线自动触发） | 晴天山谷场景 |
+| :---: | :---: |
+| ![时间雨首页](docs/screenshots/hero-timefall.png) | ![晴天首页](docs/screenshots/hero-clear.png) |
+
+### 第一章 · 全球点阵地图与地区缩放 & 第二章 · 实时吞吐山脊
+
+| I · 点阵世界地图、国家聚合缩放与侧边节点摘要 | II · 全站 30 分钟聚合吞吐山脊 |
+| :---: | :---: |
+| ![点阵地图与节点摘要](docs/screenshots/map-cluster.png) | ![吞吐山脊](docs/screenshots/weather-ridge.png) |
+
+### 第三章 · 服务器状态总览 & 完整历史/延迟详情抽屉
+
+| III · 服务器总览（分组/搜索/卡片与列表/HUD 音乐控台） | 完整详情抽屉（实时流图 / 资源仪表 / 多指标历史 / Ping） |
+| :---: | :---: |
+| ![服务器总览与音乐控台](docs/screenshots/servers-cards.png) | ![节点完整详情抽屉](docs/screenshots/details-drawer.png) |
+
+### 移动端自适应
+
+<p align="center">
+  <img src="docs/screenshots/mobile.png" alt="Mobile Responsive Preview" width="320" />
+</p>
+
+---
+
+## 核心特性
+
+- **原版时间雨沉浸场景**：默认内置 Meridian 原版晴天青翠山谷与雨天暗色海岸场景（另附冰川/玄武岩海岸预设），支持三层风向雨丝 Canvas 动画、漂浮开罗尔微粒与节点离线焦油手印；支持后台一键更换自定义晴天 / 雨天壁纸直链。
+- **交互式点阵世界地图**：基于 Natural Earth 陆地掩码与海岸线矢量绘制，支持多节点国家自动聚合、点击平滑放大展开单节点、面板至节点连线以及侧边快速摘要卡片。
+- **多层级精准定位**：优先级为 `自定义坐标 JSON / 标签 loc:lat,lng` → `公网 IP 机房城市查询（30 天 localStorage 持久缓存，多接口自动容灾）` → `内置中英文城市与常见机房代号离线词库（DC2–DC9 / LAX / NRT / FSN / NBG / SBG 等）` → `国家近似位置`。
+- **真实 30 天可用率计算**：通过 Komari `public:queryMetrics` 批量拉取全站历史指标自动计算 30 天与 24 小时可用率及每日停机时长（旧版 Komari 自动回退 `/api/records/load`，暂无历史时自动展示实时在线率）。
+- **Stranding 风格服务器总览**：按 Komari 节点权重升序展示，支持分组标签、关键词搜索（节点名 / 城市 / 标签 / 公开备注）、状态筛选（全部 / 在线 / 离线 / 高负载）以及卡片 / 列表视图切换。
+- **完整历史与 Ping 详情抽屉**：点击任意节点滑出全屏详情抽屉，包含 OS 矢量徽标、实时 30 分钟吞吐流图、CPU/内存/磁盘仪表、多时间范围（`1h / 6h / 24h / 7d / 30d`）面积/折线/柱状交互图表、多任务 Ping 延迟统计、月度流量配额与点击复制 IP。
+- **内置背景音乐与 HUD 控台**：开屏平滑淡入循环播放（遇浏览器策略拦截时首次交互无感唤醒），右下角 HUD 提供动态均衡器、播放/暂停与音量调节，后台可自定义音频直链或开关。
+- **完整多语言支持**：内置 `简体中文`、`繁體中文`、`English`，支持底栏即时切换。
+
+---
+
+## 安装方法
+
+1. 前往本仓库 [Releases](https://github.com/sanqixy-sudo/komari-theme-timefall/releases) 页面，下载最新的 `Timefall-v*.zip` 主题安装包。
+2. 登录你的 Komari 管理后台，进入 **主题管理** → **上传主题**，选择刚下载的 `.zip` 文件。
+3. 启用 **时间雨（Timefall）** 主题。
+4. 在后台 **主题设置** 中按需配置站点名称、壁纸、音乐、面板坐标等参数，保存后刷新前台即可生效。
+
+---
+
+## 主题设置一览（5 大分组 · 17 项）
+
+| 分组 | 配置键 | 说明 | 默认值 |
+| :--- | :--- | :--- | :--- |
+| **站点名称与展示** | `custom_title` | 自定义站点显示名称（留空默认显示 Komari 站名，同步作用于首页大标题、标签页标题与登录弹窗） | `""` |
+| | `announcement` | 首页状态语下方的蓝光公告 / 维护提示 | `""` |
+| | `footer_text` | 页脚附加文字（备案号 / 版权说明） | `""` |
+| **场景与壁纸** | `weather` | 默认天气：`auto`（随机，掉线自动转雨）/ `clear` / `rain` | `auto` |
+| | `wallpaper_preset` | 内置壁纸预设：`meridian`（原版时间雨）/ `scenic`（冰川海岸） | `meridian` |
+| | `wallpaper_clear_url` | 自定义晴天壁纸图片直链（加载失败自动回退预设） | `""` |
+| | `wallpaper_rain_url` | 自定义雨天壁纸图片直链（与晴天填相同链接可固定单壁纸） | `""` |
+| | `rain_effect` | 开启 / 关闭雨天 Canvas 雨丝与涟漪动画 | `true` |
+| | `ambient_fx` | 开启 / 关闭漂浮蓝光微粒与节点离线手印特效 | `true` |
+| **背景音乐** | `bgm_enabled` | 默认启用背景音乐自动播放与淡入 | `true` |
+| | `bgm_volume` | 首次访问默认音量（`0–100`） | `45` |
+| | `bgm_url` | 自定义背景音乐直链（留空使用内置音频） | `""` |
+| **地图与定位** | `ip_geolocation` | 登录后按公网节点 IP 自动解析机房城市并本地缓存 30 天 | `true` |
+| | `hub_location` | 面板所在坐标（`纬度,经度`），用于绘制面板与节点间连线 | `""` |
+| | `custom_coordinates` | 多行 JSON 自定义节点位置，例：`{"US-01": [34.05, -118.24], "JP-01": "Tokyo"}`；也支持节点标签内写 `loc:35.68,139.76` | `""` |
+| **服务器总览与阈值** | `default_server_view` | 第三章服务器默认布局：`cards`（三列卡片）/ `list`（紧凑列表） | `cards` |
+| | `warn_threshold` | CPU / 内存 / 磁盘高负载预警百分比阈值 | `80` |
+
+---
+
+## 本地开发与自行打包
+
+环境要求：Node.js `>= 20`。
+
+```bash
+# 安装依赖
+npm ci
+
+# 启动本地开发预览（默认使用内置 12 节点演示数据）
+npm run dev
+
+# 构建并生成可直接上传 Komari 后台的安装包 release/Timefall-v*.zip
+npm run package
+```
+
+如需在本地开发时对接真实 Komari 实例，可在项目根目录新建 `.env.local`：
+
+```env
+VITE_API_TARGET=https://your-komari.example.com
+```
+
+---
+
+## 致谢与开源协议
+
+- **上游参考项目**：本主题的 Stranding 视觉体系、点阵地图、晴雨场景、图表引擎及多语言基础移植自 **[Dokoyamo-Lisa/Meridian](https://github.com/Dokoyamo-Lisa/Meridian)**（commit `ab0adf81173b30f1f04121bb2b82879a587dcccd`），遵循 **[GNU AGPL-3.0](LICENSE)** 开源协议，完整源码随主题安装包 `dist/source.zip` 一并分发。
+- **地图与地理数据**：世界陆地掩码与海岸线数据来自 [Natural Earth](https://www.naturalearthdata.com/)；部分区域定位参考数据沿用 [Atlas MIT 许可](public/licenses/atlas-MIT.txt)。
+- **适配平台**：[Komari Monitor](https://github.com/komari-monitor/komari)。

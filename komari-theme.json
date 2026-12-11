@@ -1,0 +1,160 @@
+{
+  "name": { "zh-CN": "时间雨", "en": "Timefall" },
+  "short": "Timefall",
+  "description": {
+    "zh-CN": "时间雨晴雨场景、点阵地图、地区聚合、服务器状态总览、内置背景音乐与节点历史详情。参考 Meridian 移植 · by sanqixy",
+    "en": "Clear and Timefall scenery with an interactive node map, server overview, built-in music, and history charts. Ported from Meridian · by sanqixy"
+  },
+  "version": "0.1.0",
+  "author": "sanqixy",
+  "url": "https://github.com/sanqixy-sudo/komari-theme-timefall",
+  "preview": "preview.png",
+  "configuration": {
+    "type": "managed",
+    "name": { "zh-CN": "时间雨主题设置", "en": "Timefall Theme Settings" },
+    "data": [
+      {
+        "type": "title",
+        "name": { "zh-CN": "站点名称与展示", "en": "Site Title & Branding" }
+      },
+      {
+        "key": "custom_title",
+        "name": { "zh-CN": "自定义站点显示名称", "en": "Custom site display name" },
+        "type": "string",
+        "default": "",
+        "help": { "zh-CN": "留空默认显示 Komari 站点名称；填入后将替换首页大标题、浏览器标签页标题与登录弹窗抬头。", "en": "Leave blank to use the Komari site name; when set, replaces the hero title, browser tab title, and sign-in header." }
+      },
+      {
+        "key": "announcement",
+        "name": { "zh-CN": "首页公告 / 维护提示", "en": "Hero announcement / maintenance note" },
+        "type": "string",
+        "default": "",
+        "help": { "zh-CN": "可选，显示在首页状态语下方的蓝光提示条，适合发布维护通知或站点简介。", "en": "Optional notice displayed below the status verdict on the title screen." }
+      },
+      {
+        "key": "footer_text",
+        "name": { "zh-CN": "页脚附加文字", "en": "Additional footer text" },
+        "type": "string",
+        "default": "",
+        "help": { "zh-CN": "可选，追加在页面底部的自定义版权说明或备案号。", "en": "Optional custom text appended to the page footer." }
+      },
+      {
+        "type": "title",
+        "name": { "zh-CN": "场景与壁纸", "en": "Scenery & Wallpapers" }
+      },
+      {
+        "key": "weather",
+        "name": { "zh-CN": "默认天气", "en": "Default weather" },
+        "type": "select",
+        "options": "auto,clear,rain",
+        "default": "auto",
+        "help": { "zh-CN": "auto 随机选择晴雨场景，节点掉线时自动转为时间雨；访客也可在底栏手动切换。", "en": "Auto chooses a scene at random and switches to Timefall when a node goes offline." }
+      },
+      {
+        "key": "wallpaper_preset",
+        "name": { "zh-CN": "内置壁纸预设", "en": "Built-in wallpaper preset" },
+        "type": "select",
+        "options": "meridian,scenic",
+        "default": "meridian",
+        "help": { "zh-CN": "meridian = Meridian 原版时间雨场景（青翠山谷 / 五人悬空暗色海岸）；scenic = 冰川山谷与风暴玄武岩海岸。", "en": "meridian = original Meridian Stranding scenes; scenic = glacial valley and basalt storm coast." }
+      },
+      {
+        "key": "wallpaper_clear_url",
+        "name": { "zh-CN": "自定义晴天壁纸 URL", "en": "Custom clear wallpaper URL" },
+        "type": "string",
+        "default": "",
+        "help": { "zh-CN": "留空使用上方预设的晴天壁纸；填入图片直链可替换为自定义壁纸（加载失败时自动回退到预设）。", "en": "Leave blank to use the preset clear scene, or enter an image URL." }
+      },
+      {
+        "key": "wallpaper_rain_url",
+        "name": { "zh-CN": "自定义雨天壁纸 URL", "en": "Custom Timefall / rain wallpaper URL" },
+        "type": "string",
+        "default": "",
+        "help": { "zh-CN": "留空使用上方预设的雨天壁纸；若希望晴雨共用同一张壁纸，将此项与晴天壁纸填为相同链接即可。", "en": "Leave blank to use the preset Timefall scene, or enter an image URL." }
+      },
+      {
+        "key": "rain_effect",
+        "name": { "zh-CN": "启用时间雨滴动画", "en": "Enable rain animation" },
+        "type": "switch",
+        "default": true,
+        "help": { "zh-CN": "在雨天场景叠加三层风向雨丝与落水涟漪 Canvas 动画。", "en": "Draws layered wind-driven rain streaks and ground splashes during rain scenes." }
+      },
+      {
+        "key": "ambient_fx",
+        "name": { "zh-CN": "启用漂浮粒子与离线手印", "en": "Enable chiral dust & offline handprints" },
+        "type": "switch",
+        "default": true,
+        "help": { "zh-CN": "开启背景淡蓝漂浮微粒，以及节点离线时游走的黑色焦油手印特效。", "en": "Enables rising blue particles and dark handprints when a node is offline." }
+      },
+      {
+        "type": "title",
+        "name": { "zh-CN": "背景音乐", "en": "Background Music" }
+      },
+      {
+        "key": "bgm_enabled",
+        "name": { "zh-CN": "默认启用背景音乐", "en": "Enable background music" },
+        "type": "switch",
+        "default": true,
+        "help": { "zh-CN": "打开页面尝试自动播放并平滑淡入（若浏览器拦截自动播放，将在首次点击或按键时无缝唤醒）；访客可在底栏随时静音或调节音量。", "en": "Attempts auto-play with smooth fade-in on load (or resumes on first interaction if blocked). Visitors can mute or adjust volume in the bottom HUD." }
+      },
+      {
+        "key": "bgm_volume",
+        "name": { "zh-CN": "默认初始音量（0-100）", "en": "Default volume (0-100)" },
+        "type": "number",
+        "default": 45,
+        "help": { "zh-CN": "首次访问时的默认播放音量百分比（访客在页面中手动调节后将优先保留访客设置）。", "en": "Initial playback volume percentage for new visitors." }
+      },
+      {
+        "key": "bgm_url",
+        "name": { "zh-CN": "自定义背景音乐 URL", "en": "Custom background music URL" },
+        "type": "string",
+        "default": "",
+        "help": { "zh-CN": "留空使用主题内置音频；填入 mp3/ogg/m4a 直链可替换为其他背景音乐。", "en": "Leave empty to use the built-in track, or enter a direct audio URL." }
+      },
+      {
+        "type": "title",
+        "name": { "zh-CN": "地图与定位", "en": "Map & Geolocation" }
+      },
+      {
+        "key": "ip_geolocation",
+        "name": { "zh-CN": "启用节点 IP 城市定位", "en": "Enable IP-based city location" },
+        "type": "switch",
+        "default": true,
+        "help": { "zh-CN": "默认开启。登录后浏览器自动按公网节点 IP 查询机房城市并本地缓存 30 天；自定义坐标优先级最高，未登录访客自动使用离线城市解析。", "en": "Enabled by default. When signed in, queries datacenter cities for public node IPs and caches them in localStorage for 30 days. Custom coordinates always take priority." }
+      },
+      {
+        "key": "hub_location",
+        "name": { "zh-CN": "面板坐标", "en": "Panel coordinates" },
+        "type": "string",
+        "default": "",
+        "help": { "zh-CN": "填写 纬度,经度（如 35.68,139.76），在地图上绘制面板与节点之间的连线。", "en": "Enter latitude,longitude to draw links between the panel and its nodes." }
+      },
+      {
+        "key": "custom_coordinates",
+        "name": { "zh-CN": "自定义节点位置（JSON）", "en": "Custom node locations (JSON)" },
+        "type": "richtext",
+        "default": "",
+        "help": { "zh-CN": "可选 JSON 对象，以节点 UUID 或名称为键，值为 [纬度, 经度] 或城市名。例：{\"US-01\": [34.05, -118.24], \"JP-01\": \"Tokyo\"}。也可直接在节点标签中填写 loc:35.68,139.76。", "en": "Optional JSON object keyed by node UUID or name, with [latitude, longitude] or a city name as value." }
+      },
+      {
+        "type": "title",
+        "name": { "zh-CN": "服务器总览与阈值", "en": "Server Overview & Thresholds" }
+      },
+      {
+        "key": "default_server_view",
+        "name": { "zh-CN": "服务器总览默认视图", "en": "Default server overview layout" },
+        "type": "select",
+        "options": "cards,list",
+        "default": "cards",
+        "help": { "zh-CN": "cards = 三列网格卡片；list = 紧凑数据表格。访客手动切换后会在当前浏览器记住选择。", "en": "cards = 3-column card grid; list = compact table view." }
+      },
+      {
+        "key": "warn_threshold",
+        "name": { "zh-CN": "高负载预警阈值（%）", "en": "High-load warning threshold (%)" },
+        "type": "number",
+        "default": 80,
+        "help": { "zh-CN": "节点 CPU、内存或磁盘任一项达到该百分比时标记为琥珀色预警状态。", "en": "Marks an online node as needing attention when CPU, memory, or disk reaches this percentage." }
+      }
+    ]
+  }
+}

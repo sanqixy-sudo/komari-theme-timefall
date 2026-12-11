@@ -1,0 +1,17 @@
+{
+  "name": "komari-theme-timefall",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "package": "npm run build && node scripts/package-theme.mjs"
+  },
+  "devDependencies": {
+    "jszip": "^3.10.1",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

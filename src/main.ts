@@ -1,0 +1,499 @@
+import "./meridian/status/drawer.css";
+import "./meridian/status/stranding.css";
+import "./meridian/cjk.css";
+import "./styles.css";
+import { currentLang, detectBrowserLang, langs, normalizeLang, setLang, t, type Lang } from "./meridian/i18n";
+import { readColors } from "./meridian/status/chart";
+import type { SeriesPayload } from "./meridian/status/details";
+import { h } from "./meridian/status/dom";
+import {
+  loadHistory,
+  refreshStrandingLang,
+  setDefaultServerView,
+  setFooterExtra,
+  setScenery,
+  setWeather,
+  startStranding,
+  strandingUpdate,
+  type Weather,
+} from "./meridian/status/stranding";
+import { komariApi, type HistoryRecord } from "./komari/api";
+import { fetchFleetAvailability } from "./komari/availability";
+import { resolveNodesGeo } from "./komari/cityResolver";
+import { getNodePublicIps, readCachedIpLocations, resolveNodeIpCities, type IpCityLocation } from "./komari/ipGeo";
+import { buildKomariSeries, rangeToHours } from "./komari/series";
+import { displaySiteName, last30Days, makePayload, nodeId, nodeLevel, setWarnThreshold } from "./komari/status";
+import type { LiveDataSnapshot, NodeBasicInfo, PublicInfo } from "./komari/types";
+import type { Availability } from "./meridian/status/types";
+import { showLogin } from "./dialogs";
+import { bgm } from "./audio";
+import { initDrawer, openDrawer, refreshDrawerLang, syncDrawerPayload } from "./drawer";
+
+const demoMode = import.meta.env.DEV && (!import.meta.env.VITE_API_TARGET || new URLSearchParams(location.search).has("demo"));
+const demo = demoMode ? import("./komari/demo") : undefined;
+const tools = h("div.tools");
+const host = h("div.top", { hidden: true }, tools);
+const footer = h(
+  "footer.foot",
+  { hidden: true },
+  h("a", { href: "https://github.com/komari-monitor/komari", target: "_blank", rel: "noopener noreferrer" }, "Powered by Komari Monitor."),
+  " · ",
+  h(
+    "a",
+    {
+      href: import.meta.env.DEV ? "https://github.com/Dokoyamo-Lisa/Meridian" : import.meta.env.BASE_URL + "source.zip",
+      ...(import.meta.env.DEV ? { target: "_blank", rel: "noopener noreferrer" } : {}),
+    },
+    "Source (AGPL-3.0)",
+  ),
+  " · ",
+  h("a", { href: "https://www.naturalearthdata.com/", target: "_blank", rel: "noopener noreferrer" }, "Natural Earth"),
+);
+document.body.append(host, footer);
+
+let publicInfo: PublicInfo | undefined;
+let nodes: NodeBasicInfo[] = [];
+let snapshot: LiveDataSnapshot | undefined;
+let demoEventsCache: import("./meridian/status/types").StatusEvent[] | undefined;
+let weatherChoice: Weather | undefined;
+let state = "Connecting…";
+let loggedIn = false;
+let privateSite = false;
+const ipLocations = new Map<string, IpCityLocation>();
+let ipLookupController: AbortController | null = null;
+let ipLookupSig = "";
+const availabilityMap = new Map<string, Availability>();
+let nextAvailabilityAt = 0;
+let availabilityLoading = false;
+
+function readPreference(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function writePreference(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* Retain the in-page choice. */ }
+}
+
+function asWeather(value: unknown): Weather | undefined {
+  return value === "clear" || value === "rain" || value === "auto" ? value : undefined;
+}
+
+function closeAllMenus(except?: Element | null) {
+  tools.querySelectorAll("details[open]").forEach((el) => {
+    if (el !== except) el.removeAttribute("open");
+  });
+}
+
+function menu(label: string, choices: [label: string, active: boolean, action: () => void][]) {
+  const panel = h("details", h("summary.icon-btn", t(label)));
+  panel.addEventListener("toggle", () => {
+    if ((panel as HTMLDetailsElement).open) closeAllMenus(panel);
+  });
+  panel.append(
+    h(
+      "div.tool-menu",
+      choices.map(([name, active, action]) =>
+        h(
+          "button",
+          {
+            type: "button",
+            "aria-pressed": String(active),
+            onclick: () => {
+              panel.removeAttribute("open");
+              action();
+            },
+          },
+          name,
+        ),
+      ),
+    ),
+  );
+  return panel;
+}
+
+document.addEventListener("pointerdown", (e) => {
+  const target = e.target as Element | null;
+  if (!target?.closest(".sd-tools details")) closeAllMenus();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeAllMenus();
+});
+
+function updateLinkState(value: string) {
+  state = value;
+  const live = tools.querySelector(".live");
+  if (live) {
+    live.classList.toggle("stale", value === "Disconnected");
+    const label = live.querySelector("span");
+    if (label) label.textContent = t(value);
+    live.setAttribute("aria-label", t(value));
+  }
+}
+
+function buildMusicMenu() {
+  const eq = h("span.sd-eq", { "aria-hidden": "true" }, h("i"), h("i"), h("i"));
+  const toggleBtn = h("button", { type: "button", onclick: () => bgm.toggle() }) as HTMLButtonElement;
+  const volLabel = h("span.sd-bgm-pct");
+  const volInput = h("input", {
+    type: "range",
+    min: "0",
+    max: "100",
+    step: "1",
+    "aria-label": t("Volume"),
+  }) as HTMLInputElement;
+  volInput.addEventListener("input", () => {
+    bgm.setVolume(Number(volInput.value) / 100);
+  });
+  const hint = h("div.sd-bgm-hint");
+
+  const summary = h("summary.icon-btn.sd-bgm-btn", eq, h("span", t("Music")));
+  const panel = h(
+    "details.sd-bgm",
+    summary,
+    h(
+      "div.tool-menu.sd-bgm-menu",
+      toggleBtn,
+      h("label.sd-bgm-vol", h("span", t("Volume"), volLabel), volInput),
+      hint,
+    ),
+  ) as HTMLDetailsElement;
+
+  panel.addEventListener("toggle", () => {
+    if (panel.open) closeAllMenus(panel);
+  });
+
+  const sync = () => {
+    const st = bgm.currentState;
+    panel.dataset.state = st;
+    const playing = st === "playing";
+    toggleBtn.setAttribute("aria-pressed", String(playing));
+    toggleBtn.textContent = playing ? t("Pause music") : t("Play music");
+    const pct = Math.round(bgm.currentVolume * 100);
+    if (document.activeElement !== volInput) volInput.value = String(pct);
+    volLabel.textContent = `${pct}%`;
+    hint.textContent =
+      st === "waiting"
+        ? t("Click anywhere to start")
+        : st === "playing"
+          ? t("Playing")
+          : t("Muted");
+  };
+
+  sync();
+  return { panel, sync };
+}
+
+let syncMusicUi: (() => void) | null = null;
+bgm.onChange(() => syncMusicUi?.());
+
+function renderTools() {
+  const weather = weatherChoice ?? asWeather(publicInfo?.theme_settings?.weather) ?? "auto";
+  const music = buildMusicMenu();
+  syncMusicUi = music.sync;
+  const languageMenu = menu(
+    "Language",
+    langs.map(({ id, name }) => [name, currentLang() === id, () => void changeLanguage(id)]),
+  );
+  const weatherMenu = menu(
+    "Weather",
+    (
+      [
+        ["auto", "Automatic"],
+        ["clear", "Clear skies"],
+        ["rain", "Rain"],
+      ] as const
+    ).map(([id, label]) => [
+      t(label),
+      weather === id,
+      () => {
+        weatherChoice = id;
+        writePreference("timefall.weather", id);
+        setWeather(id);
+        renderTools();
+        tools.querySelector<HTMLElement>("details:last-of-type summary")?.focus();
+      },
+    ]),
+  );
+  const account = demoMode
+    ? null
+    : loggedIn
+      ? h("a.pill-btn", { href: "/admin" }, t("Administration"))
+      : h("button.pill-btn", { type: "button", onclick: () => publicInfo && showLogin(publicInfo) }, t("Sign in"));
+  tools.replaceChildren(
+    h("span.live", { role: "status" }, h("i", { "aria-hidden": "true" }), h("span")),
+    music.panel,
+    languageMenu,
+    weatherMenu,
+  );
+  if (account) tools.append(account);
+  updateLinkState(state);
+}
+
+function draw() {
+  if (!publicInfo || !snapshot) {
+    const emptyMessage = privateSite
+      ? "Sign in to view the nodes."
+      : state === "Disconnected"
+        ? "Could not connect to Komari."
+        : "Reading the network…";
+    strandingUpdate(null, nodeLevel, { events: true, emptyMessage });
+    syncDrawerPayload(null);
+    return;
+  }
+  const useIpGeo = !demoMode && publicInfo.theme_settings?.ip_geolocation !== false;
+  const payload = makePayload(
+    publicInfo,
+    nodes,
+    snapshot,
+    demoMode,
+    demoEventsCache,
+    useIpGeo ? ipLocations : undefined,
+    availabilityMap.size > 0 ? availabilityMap : undefined,
+  );
+  strandingUpdate(payload, nodeLevel, { events: true });
+  syncDrawerPayload(payload);
+}
+
+async function refreshAvailability() {
+  if (demoMode || availabilityLoading || !publicInfo || !nodes.length) return;
+  if (Date.now() < nextAvailabilityAt && availabilityMap.size > 0) return;
+  availabilityLoading = true;
+  try {
+    const fresh = await fetchFleetAvailability(nodes, last30Days(), publicInfo.metric_retention_days);
+    if (fresh.size > 0) {
+      availabilityMap.clear();
+      for (const [uuid, av] of fresh) availabilityMap.set(uuid, av);
+      nextAvailabilityAt = Date.now() + 5 * 60_000;
+      draw();
+    } else {
+      nextAvailabilityAt = Date.now() + 60_000;
+    }
+  } finally {
+    availabilityLoading = false;
+  }
+}
+
+function syncIpGeolocation() {
+  if (demoMode || !publicInfo || publicInfo.theme_settings?.ip_geolocation === false) {
+    ipLookupController?.abort();
+    ipLookupController = null;
+    ipLookupSig = "";
+    return;
+  }
+  const coordinates = publicInfo.theme_settings?.custom_coordinates;
+  const localGeo = resolveNodesGeo(nodes, typeof coordinates === "string" ? coordinates : undefined, currentLang() !== "en");
+  const lookupNodes = nodes.filter((node) => localGeo.get(node.uuid)?.source !== "explicit");
+  const sig = lookupNodes.map((n) => `${n.uuid}:${getNodePublicIps(n).join(",")}`).join("|");
+  if (sig === ipLookupSig) return;
+  ipLookupSig = sig;
+
+  const cached = readCachedIpLocations(lookupNodes);
+  let hydrated = false;
+  for (const [ip, loc] of cached) {
+    if (!ipLocations.has(ip)) {
+      ipLocations.set(ip, loc);
+      hydrated = true;
+    }
+  }
+  if (hydrated) draw();
+
+  ipLookupController?.abort();
+  const controller = new AbortController();
+  ipLookupController = controller;
+  void resolveNodeIpCities(lookupNodes, controller.signal, (ip, loc) => {
+    ipLocations.set(ip, loc);
+    if (!controller.signal.aborted) draw();
+  });
+}
+
+async function changeLanguage(lang: Lang) {
+  await setLang(lang);
+  writePreference("language", lang === "zh-Hans" ? "zh-CN" : lang === "zh-Hant" ? "zh-TW" : "en");
+  renderTools();
+  draw();
+  refreshStrandingLang();
+  refreshDrawerLang();
+}
+
+async function readHistory(uuid: string, hours: number, kind = "all"): Promise<HistoryRecord[]> {
+  return demo ? (await demo).demoHistory(uuid, hours) : komariApi.getHistory(uuid, hours, kind);
+}
+
+async function loadNodeSeries(sid: number, range: string): Promise<SeriesPayload | null> {
+  const node = nodes.find((candidate) => nodeId(candidate.uuid) === sid);
+  if (!node) return null;
+  if (demo) {
+    return (await demo).demoSeries(node.uuid, range);
+  }
+  const hours = rangeToHours(range);
+  const [records, pingRes, publicTasks] = await Promise.all([
+    komariApi.getHistory(node.uuid, hours, "all"),
+    komariApi.getPingRecords(node.uuid, hours),
+    komariApi.getPublicPingTasks(),
+  ]);
+  return buildKomariSeries(node, range, records, pingRes, publicTasks);
+}
+
+async function seedNetworkHistory() {
+  const queue = [...nodes];
+  const data: Record<number, [number, number, number][]> = {};
+  const cutoff = Date.now() / 1000 - 1800;
+  const run = async () => {
+    for (let node = queue.shift(); node; node = queue.shift()) {
+      try {
+        const rows = await readHistory(node.uuid, 1, "network");
+        data[nodeId(node.uuid)] = rows
+          .flatMap((row): [number, number, number][] => {
+            const time = Date.parse(row.time) / 1000;
+            const up = row.net_out ?? row.network?.up;
+            const down = row.net_in ?? row.network?.down;
+            return time >= cutoff && (up != null || down != null) ? [[time, up ?? 0, down ?? 0]] : [];
+          })
+          .sort((a, b) => a[0] - b[0]);
+      } catch {
+        // Live samples still populate this node's graph if the history endpoint is unavailable.
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(queue.length, 5) }, run));
+  loadHistory(data);
+}
+
+let running = false;
+let pollTimer: number | undefined;
+let nextInventory = 0;
+let seededHistory = false;
+
+function applyThemeSettings(info: PublicInfo) {
+  const s = info.theme_settings ?? {};
+  const scenery = {
+    preset: (s.wallpaper_preset === "scenic" ? "scenic" : "meridian") as "meridian" | "scenic",
+    clearUrl: typeof s.wallpaper_clear_url === "string" ? s.wallpaper_clear_url : "",
+    rainUrl: typeof s.wallpaper_rain_url === "string" ? s.wallpaper_rain_url : "",
+    rainEffect: s.rain_effect !== false,
+    ambientFx: s.ambient_fx !== false,
+  };
+  setScenery(scenery);
+  if (!demoMode) {
+    try {
+      const ct = typeof s.custom_title === "string" ? s.custom_title.trim() : "";
+      if (ct) localStorage.setItem("timefall.customTitle", ct);
+      else localStorage.removeItem("timefall.customTitle");
+      localStorage.setItem("timefall.scenery", JSON.stringify(scenery));
+    } catch { /* ignore */ }
+  }
+  setDefaultServerView(s.default_server_view === "list" ? "list" : "cards");
+  setWarnThreshold(s.warn_threshold);
+  setFooterExtra(typeof s.footer_text === "string" ? s.footer_text : "");
+  const rawVol = typeof s.bgm_volume === "number" ? s.bgm_volume : typeof s.bgm_volume === "string" && s.bgm_volume.trim() ? Number(s.bgm_volume) : NaN;
+  bgm.configure({
+    enabled: s.bgm_enabled !== false,
+    url: typeof s.bgm_url === "string" ? s.bgm_url : "",
+    defaultVolume: Number.isFinite(rawVol) ? rawVol / 100 : undefined,
+  });
+  bgm.start();
+}
+
+function hydrateCachedScenery() {
+  if (demoMode) return;
+  try {
+    const raw = localStorage.getItem("timefall.scenery");
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object") return;
+    setScenery({
+      preset: parsed.preset === "scenic" ? "scenic" : "meridian",
+      clearUrl: typeof parsed.clearUrl === "string" ? parsed.clearUrl : "",
+      rainUrl: typeof parsed.rainUrl === "string" ? parsed.rainUrl : "",
+      rainEffect: parsed.rainEffect !== false,
+      ambientFx: parsed.ambientFx !== false,
+    });
+  } catch { /* ignore */ }
+}
+
+async function poll() {
+  if (running || document.hidden) return;
+  running = true;
+  try {
+    if (demo) {
+      const fixture = await demo;
+      const first = !publicInfo;
+      publicInfo = fixture.demoInfo;
+      nodes = fixture.demoNodes;
+      snapshot = fixture.demoSnapshot();
+      if (first) {
+        demoEventsCache = fixture.demoEvents();
+        applyThemeSettings(publicInfo);
+        setWeather(weatherChoice ?? asWeather(publicInfo.theme_settings?.weather) ?? "auto", true);
+        renderTools();
+      }
+    } else if (!publicInfo || Date.now() >= nextInventory) {
+      const first = !publicInfo;
+      const [info, account] = await Promise.all([
+        komariApi.getPublicInfo(),
+        komariApi.getMe().catch(() => ({ logged_in: false })),
+      ]);
+      const weatherChanged = publicInfo?.theme_settings?.weather !== info.theme_settings?.weather;
+      publicInfo = info;
+      const pageTitle = displaySiteName(info);
+      if (pageTitle) document.title = pageTitle;
+      applyThemeSettings(info);
+      const accountChanged = loggedIn !== account.logged_in;
+      loggedIn = account.logged_in;
+      privateSite = false;
+      if (weatherChanged && !weatherChoice) setWeather(asWeather(info.theme_settings?.weather) ?? "auto", first);
+      if (accountChanged || weatherChanged) renderTools();
+      if (first) draw();
+      try {
+        const [freshNodes, live] = await Promise.all([
+          komariApi.getNodes(),
+          komariApi.getNodesLatestStatus(),
+        ]);
+        nodes = freshNodes;
+        snapshot = live;
+        syncIpGeolocation();
+        void refreshAvailability();
+      } catch (error) {
+        if (!info.private_site || loggedIn) throw error;
+        privateSite = true;
+        nodes = [];
+        snapshot = undefined;
+      }
+      nextInventory = Date.now() + 60_000;
+    } else if (!privateSite) {
+      snapshot = await komariApi.getNodesLatestStatus();
+    }
+    updateLinkState(demoMode ? "Demo" : privateSite ? "Private" : "Live");
+    if (!seededHistory && snapshot && nodes.length) {
+      seededHistory = true;
+      void seedNetworkHistory();
+    }
+  } catch {
+    updateLinkState("Disconnected");
+  } finally {
+    running = false;
+    draw();
+    if (!document.hidden) pollTimer = window.setTimeout(() => void poll(), 5000);
+  }
+}
+
+async function start() {
+  const stored = readPreference("language");
+  await setLang(normalizeLang(stored) ?? (stored === "zh-CN" ? "zh-Hans" : stored === "zh-TW" ? "zh-Hant" : detectBrowserLang()));
+  readColors();
+  hydrateCachedScenery();
+  weatherChoice = asWeather(readPreference("timefall.weather"));
+  setWeather(weatherChoice ?? "auto", true);
+  renderTools();
+  initDrawer(loadNodeSeries);
+  startStranding((id) => openDrawer(id));
+  draw();
+  if (!demo) komariApi.rpc.connect();
+  document.addEventListener("visibilitychange", () => {
+    window.clearTimeout(pollTimer);
+    if (!document.hidden) void poll();
+  });
+  void poll();
+}
+
+void start();
