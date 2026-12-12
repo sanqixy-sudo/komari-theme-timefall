@@ -17,6 +17,11 @@
 
 ---
 
+## Timefall 的其他探针版本
+
+- [极简探针 Monitor 版](https://github.com/sanqixy-sudo/monitor-theme-timefall) 支持在 Hub 后台从 GitHub 安装，可查看三网延迟与丢包、月度流量和到期时间。[在线预览（Monitor 官方主题库）](https://timefall.monitor-themes.pages.dev/)
+- [CF-Server-Monitor 版](https://github.com/sanqixy-sudo/cf-server-monitor-theme-timefall) 在外观设置中填入 `dist` 分支地址即可预览，沿用现有 Worker 和 D1，支持分享单台服务器的详情链接。
+
 ## 视觉预览
 
 ### 首页场景（时间雨 / 晴天山谷自动或手动切换）
