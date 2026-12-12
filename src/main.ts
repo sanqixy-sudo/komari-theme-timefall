@@ -12,6 +12,7 @@ import {
   setDefaultServerView,
   setFooterExtra,
   setScenery,
+  setIntro,
   setServerListOptions,
   setVisibleChapters,
   setWeather,
@@ -286,7 +287,7 @@ function draw() {
 
 async function refreshAvailability() {
   if (demoMode || availabilityLoading || !publicInfo || !nodes.length) return;
-  if (Date.now() < nextAvailabilityAt && availabilityMap.size > 0) return;
+  if (Date.now() < nextAvailabilityAt) return;
   availabilityLoading = true;
   try {
     const fresh = await fetchFleetAvailability(nodes, last30Days(), publicInfo.metric_retention_days);
@@ -400,21 +401,28 @@ function applyThemeSettings(info: PublicInfo) {
     preset: (s.wallpaper_preset === "scenic" ? "scenic" : "meridian") as "meridian" | "scenic",
     clearUrl: typeof s.wallpaper_clear_url === "string" ? s.wallpaper_clear_url : "",
     rainUrl: typeof s.wallpaper_rain_url === "string" ? s.wallpaper_rain_url : "",
+    source: (s.wallpaper_source === "local" ? "local" : "cdn") as "local" | "cdn",
+    localFallback: s.wallpaper_local_fallback !== false,
+    timeoutSec: Math.min(15, Math.max(2, Number(s.wallpaper_fallback_timeout) || 4)),
     rainEffect: s.rain_effect !== false,
     ambientFx: s.ambient_fx !== false,
   };
+  const intro = s.intro_animation !== "off" && s.intro_animation !== false;
+  setIntro(intro);
+  if (!demoMode) writePreference("timefall.intro", intro ? "links" : "off");
+  setWeather(weatherChoice ?? asWeather(s.weather) ?? "auto", !snapshot);
   setScenery(scenery);
   if (!demoMode) {
     try {
       const ct = typeof s.custom_title === "string" ? s.custom_title.trim() : "";
       if (ct) localStorage.setItem("timefall.customTitle", ct);
       else localStorage.removeItem("timefall.customTitle");
-      localStorage.setItem("timefall.scenery", JSON.stringify(scenery));
     } catch { /* ignore */ }
   }
   setDefaultServerView(s.default_server_view === "list" ? "list" : "cards");
   setServerListOptions({
     groupInAll: s.server_all_grouping === true,
+    showPing: !demoMode && s.show_card_ping !== false && s.show_servers_chapter !== false,
     sort: s.server_sort === "weight" ? "weight" : "name",
   });
   setVisibleChapters({
@@ -437,24 +445,22 @@ function applyThemeSettings(info: PublicInfo) {
     defaultVolume: Number.isFinite(rawVol) ? rawVol / 100 : undefined,
     startTime: Number.isFinite(rawStart) && rawStart >= 0 ? rawStart : 0,
   });
-  bgm.start();
+  requestAnimationFrame(() => bgm.start());
 }
 
-function hydrateCachedScenery() {
-  if (demoMode) return;
-  try {
-    const raw = localStorage.getItem("timefall.scenery");
-    if (!raw) return;
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== "object") return;
-    setScenery({
-      preset: parsed.preset === "scenic" ? "scenic" : "meridian",
-      clearUrl: typeof parsed.clearUrl === "string" ? parsed.clearUrl : "",
-      rainUrl: typeof parsed.rainUrl === "string" ? parsed.rainUrl : "",
-      rainEffect: parsed.rainEffect !== false,
-      ambientFx: parsed.ambientFx !== false,
-    });
-  } catch { /* ignore */ }
+let inventoryEpoch = 0;
+function fetchInventory() {
+  const epoch = ++inventoryEpoch;
+  const account = komariApi.getMe().catch(() => ({ logged_in: false }));
+  void account.then(({ logged_in }) => {
+    if (epoch !== inventoryEpoch || loggedIn === logged_in) return;
+    loggedIn = logged_in;
+    renderTools();
+  });
+  const info = komariApi.getPublicInfo();
+  const fleet = Promise.all([komariApi.getNodes(), komariApi.getNodesLatestStatus()])
+    .then(([nodes, live]) => ({ nodes, live }), () => null);
+  return { info, account, fleet };
 }
 
 async function poll() {
@@ -475,44 +481,50 @@ async function poll() {
       }
     } else if (!publicInfo || Date.now() >= nextInventory) {
       const first = !publicInfo;
-      const [info, account] = await Promise.all([
-        komariApi.getPublicInfo(),
-        komariApi.getMe().catch(() => ({ logged_in: false })),
-      ]);
+      const { info: infoRequest, account, fleet } = fetchInventory();
+      const info = await infoRequest;
       const weatherChanged = publicInfo?.theme_settings?.weather !== info.theme_settings?.weather;
       publicInfo = info;
       const pageTitle = displaySiteName(info);
       if (pageTitle) document.title = pageTitle;
+      if (info.private_site) {
+        privateSite = !(await account).logged_in;
+        if (privateSite) {
+          nodes = [];
+          snapshot = undefined;
+          ipLookupController?.abort();
+          availabilityMap.clear();
+        }
+      } else {
+        privateSite = false;
+      }
       applyThemeSettings(info);
-      const accountChanged = loggedIn !== account.logged_in;
-      loggedIn = account.logged_in;
-      privateSite = false;
-      if (weatherChanged && !weatherChoice) setWeather(asWeather(info.theme_settings?.weather) ?? "auto", first);
-      if (accountChanged || weatherChanged) renderTools();
+      if (first || weatherChanged) renderTools();
       if (first) draw();
-      try {
-        const [freshNodes, live] = await Promise.all([
-          komariApi.getNodes(),
-          komariApi.getNodesLatestStatus(),
-        ]);
-        nodes = freshNodes;
-        snapshot = live;
+      if (!privateSite) {
+        const fresh = await fleet;
+        if (!fresh) throw new Error("Inventory unavailable");
+        nodes = fresh.nodes;
+        snapshot = fresh.live;
         syncIpGeolocation();
         void refreshAvailability();
-      } catch (error) {
-        if (!info.private_site || loggedIn) throw error;
-        privateSite = true;
-        nodes = [];
-        snapshot = undefined;
       }
       nextInventory = Date.now() + 60_000;
     } else if (!privateSite) {
       snapshot = await komariApi.getNodesLatestStatus();
     }
     updateLinkState(demoMode ? "Demo" : privateSite ? "Private" : "Live");
-    if (!seededHistory && snapshot && nodes.length) {
+    if (!seededHistory && snapshot && nodes.length && publicInfo?.theme_settings?.show_weather_chapter !== false) {
       seededHistory = true;
-      void seedNetworkHistory();
+      const chapter = document.querySelector("#sdWeatherCh");
+      if (chapter) {
+        const near = new IntersectionObserver(entries => {
+          if (!entries.some(e => e.isIntersecting)) return;
+          near.disconnect();
+          void seedNetworkHistory();
+        }, { rootMargin: "480px" });
+        near.observe(chapter);
+      }
     }
   } catch {
     updateLinkState("Disconnected");
@@ -527,10 +539,10 @@ async function start() {
   const stored = readPreference("language");
   await setLang(normalizeLang(stored) ?? (stored === "zh-CN" ? "zh-Hans" : stored === "zh-TW" ? "zh-Hant" : detectBrowserLang()));
   readColors();
-  hydrateCachedScenery();
   weatherChoice = asWeather(readPreference("timefall.weather"));
   setWeather(weatherChoice ?? "auto", true);
   renderTools();
+  setIntro(readPreference("timefall.intro") === "links");
   initDrawer(loadNodeSeries);
   startStranding((id) => openDrawer(id));
   draw();

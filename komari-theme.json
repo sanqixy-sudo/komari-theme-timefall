@@ -2,7 +2,7 @@
   "name": "Timefall · 时间雨",
   "short": "Timefall",
   "description": "时间雨晴雨场景、点阵地图、地区聚合、服务器总览、30天可用率与内置音乐。参考 Meridian 移植 · by sanqixy",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "author": "sanqixy",
   "url": "https://github.com/sanqixy-sudo/komari-theme-timefall",
   "preview": "preview.png",
@@ -34,6 +34,14 @@
         "type": "string",
         "default": "",
         "help": { "zh-CN": "可选，追加在页面底部的自定义版权说明或备案号。", "en": "Optional custom text appended to the page footer." }
+      },
+      {
+        "key": "intro_animation",
+        "name": { "zh-CN": "首页进场动画", "en": "Home entrance animation" },
+        "type": "select",
+        "options": "links,off",
+        "default": "links",
+        "help": { "zh-CN": "links 为节点连线，off 关闭。数据就绪立即显示，遵循系统减少动态效果设置。", "en": "links draws a network while connecting. off disables the animation. No minimum wait." }
       },
       {
         "key": "show_map_chapter",
@@ -77,18 +85,40 @@
         "help": { "zh-CN": "meridian = Meridian 原版时间雨场景（青翠山谷 / 五人悬空暗色海岸）；scenic = 冰川山谷与风暴玄武岩海岸。", "en": "meridian = original Meridian Stranding scenes; scenic = glacial valley and basalt storm coast." }
       },
       {
+        "key": "wallpaper_source",
+        "name": { "zh-CN": "默认壁纸来源", "en": "Default wallpaper source" },
+        "type": "select",
+        "options": "cdn,local",
+        "default": "cdn",
+        "help": { "zh-CN": "cdn 使用原版晴雨图床，local 使用内置图片。自定义直链优先，冰川海岸预设默认使用本地图片。", "en": "cdn uses hosted Meridian images, local uses bundled files. Custom URLs take priority. Scenic defaults to local." }
+      },
+      {
         "key": "wallpaper_clear_url",
         "name": { "zh-CN": "自定义晴天壁纸 URL", "en": "Custom clear wallpaper URL" },
         "type": "string",
         "default": "",
-        "help": { "zh-CN": "留空使用上方预设的晴天壁纸；填入图片直链可替换为自定义壁纸（加载失败时自动回退到预设）。", "en": "Leave blank to use the preset clear scene, or enter an image URL." }
+        "help": { "zh-CN": "填写直链覆盖晴天壁纸，留空跟随默认壁纸来源。", "en": "Leave blank to use the selected clear scene, or enter an image URL." }
       },
       {
         "key": "wallpaper_rain_url",
         "name": { "zh-CN": "自定义雨天壁纸 URL", "en": "Custom Timefall / rain wallpaper URL" },
         "type": "string",
         "default": "",
-        "help": { "zh-CN": "留空使用上方预设的雨天壁纸；若希望晴雨共用同一张壁纸，将此项与晴天壁纸填为相同链接即可。", "en": "Leave blank to use the preset Timefall scene, or enter an image URL." }
+        "help": { "zh-CN": "留空跟随默认壁纸来源；若希望晴雨共用同一张壁纸，将此项与晴天壁纸填为相同链接即可。", "en": "Leave blank to use the selected Timefall scene, or enter an image URL." }
+      },
+      {
+        "key": "wallpaper_local_fallback",
+        "name": { "zh-CN": "壁纸加载失败时使用本地图片", "en": "Fall back to bundled wallpaper" },
+        "type": "switch",
+        "default": true,
+        "help": { "zh-CN": "图床或自定义图片加载失败、超时时使用内置壁纸。关闭后保留深蓝渐变背景。", "en": "Fall back on error or timeout. When disabled, use a dark gradient instead." }
+      },
+      {
+        "key": "wallpaper_fallback_timeout",
+        "name": { "zh-CN": "壁纸超时时间（秒）", "en": "Wallpaper timeout (seconds)" },
+        "type": "number",
+        "default": 4,
+        "help": { "zh-CN": "等待外链图片的时间，范围 2–15 秒。不会延迟节点数据显示。", "en": "Wait 2–15 seconds for remote images without delaying node data." }
       },
       {
         "key": "rain_effect",
@@ -193,6 +223,13 @@
       {
         "type": "title",
         "name": { "zh-CN": "服务器总览与阈值", "en": "Server Overview & Thresholds" }
+      },
+      {
+        "key": "show_card_ping",
+        "name": { "zh-CN": "卡片显示三网延迟与丢包", "en": "Show carrier latency and loss on cards" },
+        "type": "switch",
+        "default": true,
+        "help": { "zh-CN": "自动识别电信、联通、移动公开 Ping 任务，统计近 15 分钟。未匹配时隐藏。", "en": "Show 15-minute latency and loss for recognized public Telecom, Unicom and Mobile ping tasks." }
       },
       {
         "key": "default_server_view",

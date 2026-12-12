@@ -11,6 +11,9 @@ export interface SceneryConfig {
   clearUrl?: string
   rainUrl?: string
   rainEffect?: boolean
+  source?: 'cdn' | 'local'
+  localFallback?: boolean
+  timeoutSec?: number
 }
 
 export interface Land {
@@ -40,16 +43,17 @@ function defaultAspect(preset: WallpaperPreset, kind: Kind): [number, number] {
   return kind === 'timefall' ? [1920, 823] : [3840, 2160]
 }
 
-function safeCssUrl(url: string): string {
-  return url.replace(/["\\\r\n]/g, '')
+const hosted = {
+  clear: 'https://cdn.nodeimage.com/i/ka09yhtqzW7T4pTqDvQUgSXQCYZDOQlg.webp',
+  timefall: 'https://cdn.nodeimage.com/i/IBHlVzsQoDL0YketjD3LgvHq2pH9Xzmn.webp',
 }
 
 interface Pic {
   el: HTMLElement
   aw: number // the picture's own shape
   ah: number
-  loadedUrl: string
-  token: number
+  request?: string
+  cancel?: () => void
 }
 
 export function landImage(initial?: SceneryConfig): Land {
@@ -61,8 +65,8 @@ export function landImage(initial?: SceneryConfig): Land {
   const [cw, ch] = defaultAspect(preset, 'clear')
   const [tw, th] = defaultAspect(preset, 'timefall')
   const pics: Record<Kind, Pic> = {
-    clear: { el: h('div.sd-pic'), aw: cw, ah: ch, loadedUrl: '', token: 0 },
-    timefall: { el: h('div.sd-pic.sd-pic-timefall'), aw: tw, ah: th, loadedUrl: '', token: 0 },
+    clear: { el: h('div.sd-pic'), aw: cw, ah: ch },
+    timefall: { el: h('div.sd-pic.sd-pic-timefall'), aw: tw, ah: th },
   }
   const rain = h('canvas.sd-rain') as HTMLCanvasElement
   const el = h('div.sd-land', pics.clear.el, pics.timefall.el, rain)
@@ -78,38 +82,62 @@ export function landImage(initial?: SceneryConfig): Land {
     if (k === 'timefall') ground = b.y + 0.79 * b.h
   }
 
-  const targetUrl = (k: Kind): { primary: string; fallback: string } => {
-    const fallback = presetSrc(preset, k)
-    const custom = k === 'clear' ? clearUrl : rainUrl
-    return { primary: custom || fallback, fallback }
-  }
+  let source = initial?.source
+  let localFallback = initial?.localFallback !== false
+  let timeoutSec = initial?.timeoutSec ?? 4
 
-  const loadPic = (k: Kind, url: string, fallback?: string) => {
-    const p = pics[k]
-    if (p.loadedUrl === url) return
-    p.loadedUrl = url
-    const token = ++p.token
-    const img = new Image()
-    img.onload = () => {
-      if (p.token !== token) return
-      // the box follows the picture's real shape once it is known
-      p.aw = img.naturalWidth || p.aw
-      p.ah = img.naturalHeight || p.ah
-      place(k)
-    }
-    img.onerror = () => {
-      if (p.token !== token) return
-      if (fallback && fallback !== url) {
-        loadPic(k, fallback)
-      }
-    }
-    img.src = url
-    p.el.style.backgroundImage = `url("${safeCssUrl(url)}")`
-  }
-
+  // Keep the requested source separate from the displayed fallback. draw() runs every frame.
   const ask = (k: Kind) => {
-    const { primary, fallback } = targetUrl(k)
-    loadPic(k, primary, fallback)
+    if (!source) return
+    const p = pics[k]
+    const custom = k === 'clear' ? clearUrl : rainUrl
+    const remote = custom || (source === 'cdn' && preset === 'meridian' ? hosted[k] : '')
+    const local = presetSrc(preset, k)
+    const key = [remote, local, localFallback, timeoutSec].join('|')
+    if (p.request === key) return
+    p.cancel?.()
+    p.request = key
+    const load = (url: string, external: boolean) => {
+      const img = new Image()
+      img.alt = ''
+      img.decoding = 'async'
+      img.referrerPolicy = 'no-referrer'
+      let timer: number | undefined
+      const stop = () => {
+        clearTimeout(timer)
+        img.onload = img.onerror = null
+        p.cancel = undefined
+      }
+      const cancel = () => {
+        stop()
+        img.removeAttribute('src')
+      }
+      p.cancel = cancel
+      const fail = () => {
+        if (p.cancel !== cancel) return
+        cancel()
+        if (external && localFallback && local !== url) load(local, false)
+        else p.el.replaceChildren()
+      }
+      img.onerror = fail
+      img.onload = async () => {
+        try { await img.decode() } catch { if (!img.naturalWidth) return fail() }
+        if (p.cancel !== cancel) return
+        stop()
+        p.aw = img.naturalWidth
+        p.ah = img.naturalHeight
+        place(k)
+        p.el.replaceChildren(img)
+      }
+      if (external) timer = window.setTimeout(fail, timeoutSec * 1000)
+      if (external) {
+        try {
+          if (!/^https?:$/i.test(new URL(url, document.baseURI).protocol)) return fail()
+        } catch { return fail() }
+      }
+      img.src = url
+    }
+    load(remote || local, !!remote)
   }
 
   let shown = -1
@@ -198,6 +226,9 @@ export function landImage(initial?: SceneryConfig): Land {
     const nextRain = (cfg.rainUrl || '').trim()
     const nextRainFx = cfg.rainEffect !== false
     const presetChanged = nextPreset !== preset
+    source = cfg.source
+    localFallback = cfg.localFallback !== false
+    timeoutSec = cfg.timeoutSec ?? 4
     preset = nextPreset
     clearUrl = nextClear
     rainUrl = nextRain
@@ -208,8 +239,11 @@ export function landImage(initial?: SceneryConfig): Land {
       place('clear')
       place('timefall')
     }
-    if (pics.clear.loadedUrl) ask('clear')
-    if (pics.timefall.loadedUrl) ask('timefall')
+    // Only the visible weather is requested, even after a settings refresh.
+    if (shown >= 0) {
+      if (shown < 0.999) ask('clear')
+      if (shown > 0.001) ask('timefall')
+    }
   }
   // the wind: a steady lean, swells and short gusts
   const lean = (t: number) => 0.15 + 0.05 * Math.sin(t * 0.11) + 0.05 * Math.max(0, Math.sin(t * 0.37 + 1)) ** 3

@@ -1,3 +1,4 @@
+import { cardPings } from "./cardPing";
 import { t, tCount } from "./meridian/i18n";
 import { clear, h } from "./meridian/status/dom";
 import { bparts, bytes, clamp, daysTo, dur, inDays, pctText, placeOf, rate } from "./meridian/status/fmt";
@@ -50,11 +51,13 @@ type LiveSortKey = "default" | "cpu" | "mem" | "net";
 
 export interface ServerListOptions {
   groupInAll?: boolean;
+  showPing?: boolean;
   sort?: ServerSortMode;
 }
 
 export interface ServersView {
   el: HTMLElement;
+  dispose(): void;
   setDefaultView(mode: ViewMode): void;
   setListOptions(opts: ServerListOptions): void;
   update(p: StatusPayload, level: (sv: StatusServer) => string): void;
@@ -65,6 +68,9 @@ export function createServersView(
   defaultView: ViewMode = "cards",
   initialOpts: ServerListOptions = {},
 ): ServersView {
+  const pings = cardPings();
+  let showPing = initialOpts.showPing !== false;
+  let layout = "";
   let selectedGroup: string | null = null;
   let statusFilter: StatusFilter = "all";
   let query = "";
@@ -346,6 +352,10 @@ export function createServersView(
         ),
       ),
     );
+    card.dataset.id = String(sv.id);
+    if (showPing && meta?.uuid) {
+      card.append(h("div.sd-carriers", { hidden: true, "data-uuid": meta.uuid }));
+    }
     return card;
   };
 
@@ -403,7 +413,6 @@ export function createServersView(
   };
 
   const renderList = () => {
-    clear(body);
     const servers = lastPayload?.servers ?? [];
     const q = query.trim().toLowerCase();
 
@@ -423,6 +432,9 @@ export function createServersView(
     });
 
     if (!filtered.length) {
+      pings.reset();
+      layout = "";
+      clear(body);
       body.append(h("p.sd-srv-empty", t("Nothing matches the search")));
       return;
     }
@@ -461,6 +473,27 @@ export function createServersView(
       buckets.set("", sorted);
     }
 
+    const signature = JSON.stringify([viewMode, showPing, [...buckets].map(([k, rows]) => [k, rows.map(s => s.id)])]);
+    if (viewMode === "cards" && signature === layout) {
+      // Keep focus, intersection observations and pending Ping samples across live ticks.
+      const byId = new Map(filtered.map(s => [s.id, s]));
+      for (const card of body.querySelectorAll<HTMLElement>(".sd-srv-card")) {
+        const sv = byId.get(Number(card.dataset.id))!;
+        const next = makeCard(sv);
+        card.dataset.level = next.dataset.level;
+        card.setAttribute("aria-label", next.getAttribute("aria-label")!);
+        Array.from(next.children).forEach((child, i) => {
+          if (child.classList.contains("sd-carriers")) return;
+          const prev = card.children[i];
+          if (!prev.isEqualNode(child)) prev.replaceWith(child);
+        });
+      }
+      if (showPing) void pings.refresh();
+      return;
+    }
+    layout = signature;
+    pings.reset();
+    clear(body);
     for (const [key, list] of buckets) {
       const section = h("section.sd-srv-grp");
       if (key) {
@@ -493,10 +526,12 @@ export function createServersView(
       }
       body.append(section);
     }
+    if (showPing && viewMode === "cards") pings.track(body);
   };
 
   return {
     el,
+    dispose: pings.reset,
     setDefaultView(mode) {
       if (hasStoredView || viewMode === mode) return;
       viewMode = mode;
@@ -508,7 +543,9 @@ export function createServersView(
     setListOptions(opts) {
       const nextGroup = opts.groupInAll === true;
       const nextSort: ServerSortMode = opts.sort === "weight" ? "weight" : "name";
-      if (nextGroup === groupInAll && nextSort === sortMode) return;
+      const nextPing = opts.showPing !== false;
+      if (nextGroup === groupInAll && nextSort === sortMode && nextPing === showPing) return;
+      showPing = nextPing;
       groupInAll = nextGroup;
       sortMode = nextSort;
       if (lastPayload) renderList();

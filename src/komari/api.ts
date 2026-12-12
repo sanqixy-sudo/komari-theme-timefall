@@ -155,9 +155,11 @@ export class KomariApiAdapter {
     }
   }
 
-  async getPingRecords(uuid: string, hours: number): Promise<PingRecordsResponse> {
+  async getPingRecords(uuid: string | undefined, hours: number, taskId?: number): Promise<PingRecordsResponse> {
     try {
-      const query = new URLSearchParams({ uuid, hours: String(hours) });
+      const query = new URLSearchParams({ hours: String(hours) });
+      if (uuid) query.set("uuid", uuid);
+      if (taskId !== undefined) query.set("task_id", String(taskId));
       const res = await fetchJson<{ data?: PingRecordsResponse }>(`/api/records/ping?${query}`);
       return {
         records: Array.isArray(res.data?.records) ? res.data.records : [],

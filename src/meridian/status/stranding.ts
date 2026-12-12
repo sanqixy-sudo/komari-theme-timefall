@@ -12,6 +12,8 @@
 // the log (outages and recoveries, and each server's 30 days). The time, the live mark, the look and
 // the sign-in are quiet words along the bottom edge. The users' own page and the sign-in keep their
 // usual layout, in this look's colours.
+import { mobileMap, zoneOf, mapGroups, projector, paintMobileMap, updateMobilePanel, type MapView as View } from './mobileMap'
+import { networkIntro } from './intro'
 import { currentLang, t, tCount } from '../i18n.ts'
 import { dayLevel, downText } from './avail'
 import { type Land, type SceneryConfig, landImage } from './sdland'
@@ -209,6 +211,11 @@ let selectedWeather: Weather = 'auto'
 const weather = () => (selectedWeather === 'rain' || (selectedWeather === 'auto' && (mood > 0 || !fair)) ? 1 : 0)
 let repaint: ((snap?: boolean) => void) | null = null // draws the still again when the weather turns and nothing moves
 let firstStatusSeen = false
+let introEnabled = false
+export function setIntro(enabled: boolean) {
+  introEnabled = enabled
+  if (!enabled) app?.querySelector('.sd-intro')?.remove()
+}
 let sceneryCfg: SceneryConfig & { ambientFx?: boolean } = { preset: 'meridian', rainEffect: true, ambientFx: true }
 let applyLandCfg: ((cfg: SceneryConfig) => void) | null = null
 export interface VisibleChapters {
@@ -460,6 +467,7 @@ function build(): HTMLElement {
         'section.sd-ch#sdMapCh',
         { 'aria-label': t('The map') },
         chapterHead('I', t('The map'), t('Where every server stands, joined to the panel. A country with several opens up to show each; choose a server for its details.')),
+        h('div.sd-map-mobile', h('div.sd-map-info', h('span.sd-map-summary'), h('span.sd-map-online')), h('div.sd-zones')),
         h(
           'div.sd-mapwrap',
           h(
@@ -469,6 +477,7 @@ function build(): HTMLElement {
             h('div.sd-pins#sdPins'),
             h('button.sd-map-back', { type: 'button', hidden: true, onclick: () => zoomOut() }, h('i', { 'aria-hidden': 'true' }), h('span')),
           ),
+          h('div.sd-locations'),
           h('p.sd-nowhere#sdNowhere', { hidden: true }),
         ),
       ),
@@ -566,24 +575,31 @@ function mount() {
     app.querySelector('#sdTools')?.append(tools)
   }
   ro = new ResizeObserver(() => {
-    if (last) {
-      if (!zoomCc) view = homeView()
+    if (last && !zoomRaf && mapNear) {
+      view = currentMapView()
       drawMap()
       placeNodes()
-      drawRidge()
     }
+    if (last?.p && visibleChapters.weather) drawRidge()
   })
   ro.observe(app.querySelector('.sd-map')!)
   ro.observe(app.querySelector('.sd-ridge')!)
   clockTimer = window.setInterval(tick, 1000)
   tick()
-  void loadMask()
+  mapObserver = new IntersectionObserver(entries => {
+    mapNear = entries.some(e => e.isIntersecting)
+    if (!mapNear || !last?.p) return
+    void loadMask()
+    if (mobileMap.matches) void loadCoast()
+    renderMap(last.p, last.level)
+  }, { rootMargin: '350px 0px' })
+  mapObserver.observe(app.querySelector('#sdMapCh')!)
 }
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !app || document.documentElement.classList.contains('drawer-open') || document.querySelector('dialog[open]')) return
   if (openId != null) closeDossier()
-  else if (zoomCc) zoomOut()
+  else if (zoomCc || zone) zoomOut()
 })
 document.addEventListener(
   'pointerdown',
@@ -610,10 +626,14 @@ function unmount() {
   if (!app) return
   openId = null
   dos = null
+  serversView?.dispose()
   serversView = null
   const tools = app.querySelector('.tools')
   if (tools && toolsHome) toolsHome.parent.insertBefore(tools, toolsHome.next)
   toolsHome = null
+  mapObserver?.disconnect()
+  mapNear = false
+  zone = ''
   ro?.disconnect()
   chapterObserver?.disconnect()
   cancelAnimationFrame(zoomRaf)
@@ -624,6 +644,8 @@ function unmount() {
   app = null
   nodes.clear()
   view = { ...WORLD }
+  strands.clear()
+  lastSpot.clear()
   zoomCc = null
 }
 
@@ -697,13 +719,26 @@ export function refreshStrandingLang() {
 function update(p: StatusPayload | null, level: Level, flags: StrandingFlags) {
   if (!app) return
   app.classList.toggle('sd-private', !p)
+  const connecting = !p && flags.emptyMessage === 'Reading the network…'
+  const intro = app.querySelector('.sd-intro')
+  if (connecting && introEnabled && !firstStatusSeen && !intro && !still()) {
+    app.querySelector('.sd-rule')?.append(networkIntro())
+  } else if (!connecting && intro && !intro.classList.contains('done')) {
+    intro.classList.add('done')
+    // Let a fast response finish the short visual flourish over the live page.
+    const rest = Math.max(0, 720 - (performance.now() - Number(intro.getAttribute('data-start'))))
+    intro.animate([{ opacity: 1 }, { opacity: 0 }], { delay: rest, duration: 250, fill: 'both' })
+    window.setTimeout(() => intro.remove(), rest + 270)
+  }
   renderTitle(p, level, flags.emptyMessage)
   if (!p) return
-  renderMap(p, level)
-  record(p)
-  renderReadouts(p)
-  drawRidge()
-  serversView?.update(p, level)
+  if (mapNear && visibleChapters.map) renderMap(p, level)
+  if (visibleChapters.weather || visibleChapters.map) record(p)
+  if (visibleChapters.weather) {
+    renderReadouts(p)
+    drawRidge()
+  }
+  if (visibleChapters.servers) serversView?.update(p, level)
 }
 
 // ---------------------------------------------------------------- the title
@@ -717,7 +752,7 @@ function renderTitle(p: StatusPayload | null, level: Level, emptyMessage = 'Read
   const mt = app.querySelector('#sdMaint') as HTMLElement
   if (!p) {
     vd.dataset.level = ''
-    setText(vd, t(emptyMessage))
+    setText(vd, t(emptyMessage === 'Reading the network…' ? 'Connecting to nodes' : emptyMessage))
     clear(figs)
     mt.hidden = true
     return
@@ -755,12 +790,9 @@ function renderTitle(p: StatusPayload | null, level: Level, emptyMessage = 'Read
 // ---------------------------------------------------------------- I. the map
 
 // the world flat (equirectangular), its land as dots from the globe's own mask; it zooms into a country
-interface View {
-  lon0: number
-  lon1: number
-  lat0: number // bottom
-  lat1: number // top
-}
+let mapObserver: IntersectionObserver | null = null
+let mapNear = false
+let zone = ''
 const WORLD: View = { lon0: -180, lon1: 180, lat0: -58, lat1: 80 }
 let view: View = { ...WORLD }
 // the map's width over its height (its degrees are square on the screen)
@@ -768,9 +800,16 @@ const mapAspect = () => {
   const m = app?.querySelector('.sd-map') as HTMLElement | null
   return m && m.clientHeight ? m.clientWidth / m.clientHeight : 360 / 138
 }
-// the view it opens with: the whole world where it fits; on a narrow screen, the part with the servers
+// Phones start at the full world. Region and country views fit the current fleet.
 function homeView(): View {
   const a = mapAspect()
+  if (mobileMap.matches) {
+    if (zone) {
+      const pts = mapServers.filter(s => s.loc && zoneOf(s) === zone).map(s => s.loc!)
+      if (pts.length) return fitView(pts, 42, a)
+    }
+    return { ...WORLD, globe: 1 }
+  }
   if (a > 2.2) return { ...WORLD }
   const pts = mapServers.filter((x) => x.loc).map((x) => x.loc!)
   if (mapHub) pts.push([mapHub.lat, mapHub.lon])
@@ -794,6 +833,25 @@ function fitView(pts: [number, number][], minLon: number, a: number): View {
   return { lon0: cLon - lonSpan / 2, lon1: cLon + lonSpan / 2, lat0: lat1 - latSpan, lat1 }
 }
 let zoomCc: string | null = null
+function currentMapView(): View {
+  const pts = zoomCc ? mapServers.filter(s => (s.cc || '?') === zoomCc && s.loc).map(s => s.loc!) : []
+  return pts.length ? fitView(pts, 14, mapAspect()) : homeView()
+}
+mobileMap.addEventListener('change', () => {
+  cancelAnimationFrame(zoomRaf)
+  zoomRaf = 0
+  app?.querySelector('.sd-map')?.classList.remove('moving')
+  pendingMap = null
+  zone = ''
+  zoomCc = null
+  closeDossier()
+  if (last?.p && mapNear) {
+    if (mobileMap.matches) void loadCoast()
+    view = homeView()
+    renderMap(last.p, last.level)
+    drawMap()
+  }
+})
 const mapX = (lon: number) => (lon - view.lon0) / (view.lon1 - view.lon0)
 const mapY = (lat: number) => (view.lat1 - lat) / (view.lat1 - view.lat0)
 
@@ -899,6 +957,10 @@ function drawMap() {
   if (!g) return
   g.setTransform(dpr, 0, 0, dpr, 0, 0)
   g.clearRect(0, 0, w, ht)
+  if (mobileMap.matches) {
+    paintMobileMap(g, w, ht, view, isLand, coast)
+    return
+  }
   const span = view.lon1 - view.lon0
   // lines of latitude and longitude: every 30 degrees on the world, closer when zoomed in
   const grid = span > 150 ? 30 : span > 60 ? 10 : 5
@@ -995,13 +1057,12 @@ function renderMap(p: StatusPayload, level: Level) {
   mapServers = p.servers
   mapLevel = level
   mapHub = p.hub?.loc ? { lat: p.hub.loc[0], lon: p.hub.loc[1] } : null
-  if (zoomCc && !p.servers.some((x) => x.cc === zoomCc && x.loc)) zoomOut(true)
-  if (!zoomCc) {
-    const home = homeView()
-    if (Math.abs(home.lon0 - view.lon0) + Math.abs(home.lon1 - view.lon1) + Math.abs(home.lat0 - view.lat0) > 0.5) {
-      view = home
-      drawMap()
-    }
+  if (zoomCc && !p.servers.some(s => (s.cc || '?') === zoomCc && s.loc)) zoomCc = null
+  if (zone && !p.servers.some(s => s.loc && zoneOf(s) === zone)) zone = ''
+  const next = currentMapView()
+  if (next.globe !== view.globe || next.lon0 !== view.lon0 || next.lon1 !== view.lon1 || next.lat0 !== view.lat0 || next.lat1 !== view.lat1) {
+    view = next
+    drawMap()
   }
   buildNodes()
   // the servers that have no place on the map
@@ -1037,12 +1098,13 @@ function buildNodes() {
   const layer = app?.querySelector('#sdPins') as HTMLElement | null
   if (!layer) return
   const want: Omit<MapNode, 'el'>[] = []
-  const located = mapServers.filter((x) => x.loc)
+  const phone = mobileMap.matches
+  const located = mapServers.filter(s => s.loc && (!phone || (zoomCc ? (s.cc || '?') === zoomCc : !zone || zoneOf(s) === zone)))
+  if (phone && app) updateMobilePanel(app, mapServers, zone, zoomCc, selectZone, zoomTo, openDossier)
   if (!zoomCc) {
-    const byCc = new Map<string, StatusServer[]>()
-    for (const sv of located) byCc.set(sv.cc || '?', [...(byCc.get(sv.cc || '?') || []), sv])
+    const byCc = mapGroups(located)
     for (const [cc, list] of byCc) {
-      if (list.length === 1) want.push({ key: `s${list[0].id}`, ids: [list[0].id], lat: list[0].loc![0], lon: list[0].loc![1], dx: 0, dy: 0, level: levelOf(list[0]) })
+      if (!phone && list.length === 1) want.push({ key: `s${list[0].id}`, ids: [list[0].id], lat: list[0].loc![0], lon: list[0].loc![1], dx: 0, dy: 0, level: levelOf(list[0]) })
       else
         want.push({
           key: `c${cc}`,
@@ -1108,6 +1170,7 @@ function buildNodes() {
       const cc = n.key.slice(1)
       setText(n.el.querySelector('.sd-count'), String(svs.length))
       setText(label.children[0], countryName(cc))
+      if (phone) label.setAttribute('data-count', String(svs.length))
       setText(label.children[1], t('{total} · {on} connected', { total: tCount(svs.length, '{n} server', '{n} servers'), on: svs.filter((x) => x.online).length }))
       pinRate(label, svs)
       n.el.setAttribute('aria-label', t('{country}: {servers}. Zoom in to see each.', { country: countryName(cc), servers: tCount(svs.length, '{n} server', '{n} servers') }))
@@ -1130,7 +1193,7 @@ function buildNodes() {
   } else if (!mapHub) hub?.remove()
   const back = app?.querySelector('.sd-map-back') as HTMLElement | null
   if (back) {
-    back.hidden = !zoomCc
+    back.hidden = phone || !zoomCc
     setText(back.querySelector('span'), zoomCc ? t('{country} · back to the world', { country: countryName(zoomCc) }) : '')
   }
   placeNodes()
@@ -1142,19 +1205,37 @@ function placeNodes() {
   if (!map) return
   const W = map.clientWidth
   const H = map.clientHeight
-  const pt = (n: { lat: number; lon: number; dx?: number; dy?: number }) => ({ x: mapX(n.lon) * W + (n.dx || 0), y: mapY(n.lat) * H + (n.dy || 0) })
+  const phone = mobileMap.matches
+  const { point } = projector(view, W, H)
+  const pt = (n: { lat: number; lon: number; dx?: number; dy?: number }) => {
+    const p = point(n.lat, n.lon)
+    return { x: p.x + (n.dx || 0), y: p.y + (n.dy || 0) }
+  }
   // points of neighbouring countries would sit on each other: each is moved apart just enough
   const at = new Map<MapNode, { x: number; y: number }>()
   for (const n of nodes.values()) at.set(n, pt(n))
   spread(at)
   for (const [n, p] of at) {
+    if (phone && !zoomRaf) {
+      p.x = clamp(p.x, 11, W - 11)
+      p.y = clamp(p.y, 13, H - 13)
+      const origin = point(n.lat, n.lon)
+      const delta = Math.hypot(p.x - origin.x, p.y - origin.y)
+      let anchor = n.el.querySelector<HTMLElement>('.sd-anchor')
+      if (delta > 9) {
+        if (!anchor) { anchor = h('i.sd-anchor'); n.el.prepend(anchor) }
+        anchor.style.width = delta + 'px'
+        anchor.style.transform = 'rotate(' + Math.atan2(origin.y - p.y, origin.x - p.x) + 'rad)'
+      } else anchor?.remove()
+    }
     n.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`
     n.el.style.visibility = p.x < -30 || p.x > W + 30 || p.y < -30 || p.y > H + 30 ? 'hidden' : ''
   }
   const hub = map.querySelector('.sd-hub') as HTMLElement | null
-  const hp = mapHub ? pt(mapHub) : null
+  const hp = mapHub && !(phone && (zoomCc || zone)) ? pt(mapHub) : null
+  if (hub) hub.hidden = !hp
   if (hub && hp) hub.style.transform = `translate(${hp.x.toFixed(1)}px, ${hp.y.toFixed(1)}px)`
-  placeLabels(at, W, H, hp)
+  if (!phone || !zoomRaf) placeLabels(at, W, H, hp)
   // the strands: from the panel to every point, lit while the far end is connected
   const svg = map.querySelector('svg.sd-links') as SVGSVGElement | null
   if (!svg) return
@@ -1167,21 +1248,24 @@ function placeNodes() {
   const list = [...nodes.values()]
   const links = new Map<string, [{ x: number; y: number }, { x: number; y: number }, string]>()
   // zoomed into a country: only its own strands, not those passing through the frame to elsewhere
-  const shown = zoomCc ? list.filter((n) => mapServers.find((x) => x.id === n.ids[0])?.cc === zoomCc) : list
+  const shown = zoomCc && !phone ? list.filter((n) => mapServers.find((x) => x.id === n.ids[0])?.cc === zoomCc) : list
   if (hp) for (const n of shown) links.set(n.key, [hp, at.get(n)!, n.level])
   else {
     // no panel on the map: the points joined by their shortest strands
     const ps = list.map((n) => at.get(n)!)
     const inTree = new Set<number>(ps.length ? [0] : [])
+    const nearest = ps.map(() => ({ distance: Infinity, index: 0 }))
+    let added = 0
     while (inTree.size < ps.length) {
       let best: [number, number, number] = [-1, -1, Infinity]
-      for (const i of inTree)
-        for (let j = 0; j < ps.length; j++) {
-          if (inTree.has(j)) continue
-          const d = Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y)
-          if (d < best[2]) best = [i, j, d]
-        }
-      inTree.add(best[1])
+      for (let j = 0; j < ps.length; j++) {
+        if (inTree.has(j)) continue
+        const d = Math.hypot(ps[added].x - ps[j].x, ps[added].y - ps[j].y)
+        if (d < nearest[j].distance) nearest[j] = { distance: d, index: added }
+        if (nearest[j].distance < best[2]) best = [nearest[j].index, j, nearest[j].distance]
+      }
+      added = best[1]
+      inTree.add(added)
       links.set(`${list[best[0]].key}~${list[best[1]].key}`, [ps[best[0]], ps[best[1]], worst([list[best[0]].level, list[best[1]].level])])
     }
   }
@@ -1214,7 +1298,7 @@ function placeNodes() {
     st.pulse?.setAttribute('d', d)
   }
 }
-const pinR = (n: MapNode) => (n.key.startsWith('c') ? 21 : 14)
+const pinR = (n: MapNode) => mobileMap.matches ? (zoomCc ? 15 : 7) : (n.key.startsWith('c') ? 21 : 14)
 
 // points closer than their rings allow are pushed apart, a little each round, the bigger ones less
 function spread(at: Map<MapNode, { x: number; y: number }>) {
@@ -1264,7 +1348,7 @@ const hits = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.
 function placeLabels(at: Map<MapNode, { x: number; y: number }>, W: number, H: number, hp: { x: number; y: number } | null) {
   const taken: Box[] = []
   for (const [n, p] of at) {
-    const r = pinR(n)
+    const r = mobileMap.matches ? 12 : pinR(n)
     taken.push({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r })
   }
   if (hp) taken.push({ x0: hp.x - 6, y0: hp.y - 7, x1: hp.x + 48, y1: hp.y + 7 })
@@ -1279,12 +1363,58 @@ function placeLabels(at: Map<MapNode, { x: number; y: number }>, W: number, H: n
   // the chosen point first, then the most servers; by key after that, so updates never reshuffle them
   const weight = (n: MapNode) => (n.el.hasAttribute('aria-pressed') ? 1e6 : 0) + n.ids.length
   const order = [...at.keys()].sort((a, b) => weight(b) - weight(a) || a.key.localeCompare(b.key))
+  const phone = mobileMap.matches
+  const projection = phone ? projector(view, W, H) : null
   for (const n of order) {
     const p = at.get(n)!
     const r = pinR(n)
     const l = n.el.querySelector('.sd-pin-l') as HTMLElement
     const sz = size.get(n)!
     if (!sz.full[0]) continue
+    if (projection) {
+      // Prefer the clear bands around the continents. Reserve the entire touch area,
+      // and leave overflow names accessible from the region table below the map.
+      const [w, h] = sz.full
+      const lead = n.el.querySelector('.sd-pin-lead') as HTMLElement
+      let best: { box: Box; x: number; y: number; cost: number } | undefined
+      const consider = (x: number, y: number) => {
+        const box = { x0: x - w / 2 - 6, x1: x + w / 2 + 6, y0: y - 21, y1: y + 21 }
+        if (box.x0 < 0 || box.x1 > W || box.y0 < 0 || box.y1 > H || taken.some(b => hits(b, box))) return
+        let cost = Math.hypot(x - p.x, y - p.y)
+        if (cost > W * .38) return
+        const row = projection.row(y)
+        if (row && !zoomCc) {
+          for (const xx of [x - w / 3, x, x + w / 3]) {
+            if (isLand(row.lat, (xx - row.x0) / row.step)) cost += 19
+          }
+        }
+        if (view.globe && y === 24) cost -= 36
+        if (!best || cost < best.cost) best = { x, y, cost, box }
+      }
+      if (view.globe) for (const off of [0, -25, 25, -50, 50]) consider(p.x + off, 24)
+      for (const d of [46, 65, 86, 108, 128]) {
+        for (let i = 0; i < 12; i++) {
+          const angle = i * TAU / 12
+          consider(p.x + Math.cos(angle) * (d + w / 3), p.y + Math.sin(angle) * d)
+        }
+      }
+      n.el.classList.toggle('quiet', !best)
+      lead.hidden = !best
+      if (!best) {
+        l.style.left = (p.x > W / 2 ? -w - 14 : 14) + 'px'
+        l.style.top = '-7px'
+        continue
+      }
+      taken.push(best.box)
+      const dx = best.x - p.x, dy = best.y - p.y
+      const gap = Math.min((w / 2 + 5) / Math.max(.001, Math.abs(dx)), (h / 2 + 5) / Math.max(.001, Math.abs(dy)))
+      l.style.left = (dx - w / 2) + 'px'
+      l.style.top = (dy - h / 2) + 'px'
+      lead.style.left = lead.style.top = '0'
+      lead.style.width = Math.max(0, Math.hypot(dx, dy) * (1 - gap)) + 'px'
+      lead.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)'
+      continue
+    }
     // around the point in eight directions, right next to it and then further out (joined by a line):
     // [left, top, side, how far] for a label w wide and h high, relative to the point
     const dirs: [number, number][] = [
@@ -1367,10 +1497,20 @@ function animateView(to: View, done?: () => void) {
   const t0 = performance.now()
   const ms = still() ? 0 : 750
   const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
+  const map = app?.querySelector('.sd-map')
+  map?.classList.add('moving')
   const tick = () => {
     const k = ms ? Math.min(1, (performance.now() - t0) / ms) : 1
     const e = ease(k)
-    view = { lon0: from.lon0 + (to.lon0 - from.lon0) * e, lon1: from.lon1 + (to.lon1 - from.lon1) * e, lat0: from.lat0 + (to.lat0 - from.lat0) * e, lat1: from.lat1 + (to.lat1 - from.lat1) * e }
+    const span = from.lon1 - from.lon0
+    const ratio = (to.lon1 - to.lon0) / span
+    // Interpolate the field of view geometrically for an even perceived zoom speed.
+    const f = mobileMap.matches && Math.abs(ratio - 1) > .001 ? (Math.pow(ratio, e) - 1) / (ratio - 1) : e
+    view = {
+      globe: (from.globe || 0) * (1 - e) + (to.globe || 0) * e,
+      lon0: from.lon0 + (to.lon0 - from.lon0) * f, lon1: from.lon1 + (to.lon1 - from.lon1) * f,
+      lat0: from.lat0 + (to.lat0 - from.lat0) * f, lat1: from.lat1 + (to.lat1 - from.lat1) * f,
+    }
     drawMap()
     placeNodes()
     if (k < 1) {
@@ -1378,6 +1518,8 @@ function animateView(to: View, done?: () => void) {
       return
     }
     zoomRaf = 0
+    view = to
+    map?.classList.remove('moving')
     done?.()
     if (pendingMap) {
       const [p, lv] = pendingMap
@@ -1388,18 +1530,34 @@ function animateView(to: View, done?: () => void) {
   tick()
 }
 
+function selectZone(name: string) {
+  closeDossier()
+  zone = name
+  zoomCc = null
+  if (name) void loadCoast()
+  animateView(homeView(), buildNodes)
+}
+
 function zoomTo(cc: string) {
-  const list = mapServers.filter((x) => x.cc === cc && x.loc)
+  const list = mapServers.filter((x) => (x.cc || '?') === cc && x.loc)
   if (!list.length) return
   closeDossier()
   void loadCoast()
   zoomCc = cc
+  if (mobileMap.matches) {
+    zone = zoneOf(list[0])
+    const rect = app?.querySelector('.sd-map')?.getBoundingClientRect()
+    if (rect && rect.top < 16) scrollToChapter('sdMapCh')
+    animateView(currentMapView(), buildNodes)
+    return
+  }
   buildNodes()
   animateView(fitView(list.map((x) => x.loc!), 14, mapAspect()))
   ;(app?.querySelector('.sd-map-back') as HTMLElement | null)?.focus({ preventScroll: true })
 }
 
 function zoomOut(quiet = false) {
+  if (mobileMap.matches) return selectZone('')
   if (!zoomCc) return
   const cc = zoomCc
   zoomCc = null
