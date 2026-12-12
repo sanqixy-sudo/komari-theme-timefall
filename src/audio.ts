@@ -558,6 +558,8 @@ export class BgmController {
       return;
     }
     if (clamped > 0 && this.state === "paused" && this.userMuted === true) {
+      // Update the slider while play() is waiting for buffered media.
+      this.emit();
       this.play();
       return;
     }

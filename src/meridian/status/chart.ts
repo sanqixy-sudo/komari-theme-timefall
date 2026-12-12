@@ -1,6 +1,7 @@
 // Animation loop, number tweens, the tooltip and the charts of the status page: a flowing area chart
 // on canvas (live throughput) and daily bar charts in SVG.
 
+import { bindChartPointer } from './chartPointer'
 import { t } from '../i18n.ts'
 import { $, append, clear, h, numUnit, s } from './dom'
 import { bparts, clamp, hm, isoMD, md, now, rate } from './fmt'
@@ -192,8 +193,8 @@ export function showTip(x: number, y: number, value: string, sub?: string, rows?
   let top = y + 16
   if (left + w > innerWidth - 10) left = x - w - 16
   if (top + hh > innerHeight - 10) top = y - hh - 16
-  t.style.left = Math.max(10, left) + 'px'
-  t.style.top = Math.max(10, top) + 'px'
+  t.style.left = Math.max(10, Math.min(left, innerWidth - w - 10)) + 'px'
+  t.style.top = Math.max(10, Math.min(top, innerHeight - hh - 10)) + 'px'
 }
 export const hideTip = () => $('#tip').classList.remove('on')
 
@@ -331,6 +332,7 @@ export class FlowChart implements Drawable {
   px: number | null = null
   pointer: [number, number] | null = null
   lastTipKey: string | null = null
+  resetPointer?: () => void
   lastTs = 0
   drawnAt = 0
   ro: ResizeObserver
@@ -356,9 +358,7 @@ export class FlowChart implements Drawable {
     })
     this.io.observe(canvas)
     if (this.o.hover) {
-      let tipTimer = 0
       const move = (e: PointerEvent) => {
-        window.clearTimeout(tipTimer)
         const r = canvas.getBoundingClientRect()
         this.px = e.clientX - r.left
         this.pointer = [e.clientX, e.clientY]
@@ -367,25 +367,20 @@ export class FlowChart implements Drawable {
       }
       const leave = () => {
         this.px = null
+        this.pointer = null
         this.lastTipKey = null
         hideTip()
         this.dirty = true
         kick()
       }
-      canvas.addEventListener('pointermove', move)
-      canvas.addEventListener('pointerdown', move)
-      // on a touch screen the tip stays a moment after the finger lifts
-      canvas.addEventListener('pointerleave', (e) => {
-        window.clearTimeout(tipTimer)
-        if (e.pointerType === 'touch') tipTimer = window.setTimeout(leave, 2500)
-        else leave()
-      })
+      this.resetPointer = bindChartPointer(canvas, move, leave)
     }
     Loop.charts.add(this)
     this.resize()
   }
 
   destroy() {
+    this.resetPointer?.()
     this.ro.disconnect()
     this.io.disconnect()
     Loop.charts.delete(this)
@@ -598,9 +593,6 @@ export interface BarOpts {
   stacks?: { color: string; values: number[] }[]
 }
 
-let barTipTimer = 0
-let barLit: Element | null = null // the bar whose tip shows
-
 // dailyBars draws one bar per day into host (an absolutely sized box).
 export function dailyBars(host: HTMLElement, o: BarOpts) {
   const vals = o.values
@@ -659,27 +651,15 @@ export function dailyBars(host: HTMLElement, o: BarOpts) {
       )
     }
     const hit = s('rect', { class: 'hit', x: pl + i * band, y: pt, width: band, height: H - pt - pb })
-    const show = (e: Event) => {
-      const ev = e as PointerEvent
-      window.clearTimeout(barTipTimer)
-      if (barLit && barLit !== g) barLit.classList.remove('hl')
-      barLit = g
+    const show = (ev: PointerEvent) => {
       g.classList.add('hl')
       showTip(ev.clientX, ev.clientY, bytesShort(v, 1), `${isoMD(days[i])}${i === vals.length - 1 ? t(' (today, so far)') : ''}`, o.breakdown ? o.breakdown(i) : null)
     }
     const hide = () => {
       g.classList.remove('hl')
-      if (barLit === g) barLit = null
       hideTip()
     }
-    // a tap shows the day too (touch has no hover): its tip stays a moment after the finger lifts
-    hit.addEventListener('pointermove', show)
-    hit.addEventListener('pointerdown', show)
-    hit.addEventListener('pointerleave', (e) => {
-      window.clearTimeout(barTipTimer)
-      if ((e as PointerEvent).pointerType === 'touch') barTipTimer = window.setTimeout(hide, 2500)
-      else hide()
-    })
+    bindChartPointer(hit, show, hide)
     g.append(hit)
     root.append(g)
   })

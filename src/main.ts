@@ -2,10 +2,11 @@ import "./meridian/status/drawer.css";
 import "./meridian/status/stranding.css";
 import "./meridian/cjk.css";
 import "./styles.css";
+import "./hud.css";
 import { currentLang, detectBrowserLang, langs, normalizeLang, setLang, t, type Lang } from "./meridian/i18n";
 import { readColors } from "./meridian/status/chart";
 import type { SeriesPayload } from "./meridian/status/details";
-import { h, s } from "./meridian/status/dom";
+import { h, icon } from "./meridian/status/dom";
 import {
   loadHistory,
   refreshStrandingLang,
@@ -81,82 +82,69 @@ function asWeather(value: unknown): Weather | undefined {
   return value === "clear" || value === "rain" || value === "auto" ? value : undefined;
 }
 
-function closeAllMenus(except?: Element | null) {
-  tools.querySelectorAll("details[open]").forEach((el) => {
-    if (el !== except) el.removeAttribute("open");
-  });
-}
-
-function menu(label: string, choices: [label: string, active: boolean, action: () => void][]) {
-  const panel = h("details", h("summary.icon-btn", t(label)));
-  panel.addEventListener("toggle", () => {
-    if ((panel as HTMLDetailsElement).open) closeAllMenus(panel);
-  });
-  panel.append(
-    h(
-      "div.tool-menu",
-      choices.map(([name, active, action]) =>
-        h(
-          "button",
-          {
-            type: "button",
-            "aria-pressed": String(active),
-            onclick: () => {
-              panel.removeAttribute("open");
-              action();
-            },
-          },
-          name,
-        ),
-      ),
-    ),
-  );
-  return panel;
-}
-
-document.addEventListener("pointerdown", (e) => {
-  const target = e.target as Element | null;
-  if (!target?.closest(".sd-tools details")) closeAllMenus();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeAllMenus();
-});
+const compactHud = window.matchMedia("(max-width: 959px)");
+const statusLine = h(
+  "div.sd-status",
+  h("span.live", { role: "status" }, h("i", { "aria-hidden": "true" }), h("span")),
+  h("span.sd-clock#sdClock"),
+);
 
 function updateLinkState(value: string) {
   state = value;
-  const live = tools.querySelector(".live");
-  if (live) {
-    live.classList.toggle("stale", value === "Disconnected");
-    const label = live.querySelector("span");
-    if (label) label.textContent = t(value);
-    live.setAttribute("aria-label", t(value));
-  }
+  statusLine.querySelector(".live")!.classList.toggle("stale", value === "Disconnected");
+  const label = statusLine.querySelector(".live span")!;
+  if (label.textContent !== t(value)) label.textContent = t(value);
+  tools.classList.toggle("stale", value === "Disconnected");
 }
 
+function closeAllMenus(except?: Element | null) {
+  tools.querySelectorAll<HTMLDetailsElement>("details[open]").forEach((el) => {
+    if (el !== except) el.open = false;
+  });
+}
+
+function menu(key: string, label: string, glyph: Node, content: HTMLElement) {
+  const panel = h(
+    "details.sd-" + key,
+    { name: "timefall-tools" },
+    h("summary.sd-tab", glyph, h("span", t(label))),
+    content,
+  ) as HTMLDetailsElement;
+  panel.addEventListener("toggle", () => {
+    if (panel.open) closeAllMenus(panel);
+  });
+  return panel;
+}
+
+function focusMenu(key: string) {
+  tools.querySelector<HTMLElement>(`.sd-${key} > summary`)?.focus({ preventScroll: true });
+}
+
+for (const type of ["pointerdown", "focusin"]) {
+  document.addEventListener(type, (e) => {
+    closeAllMenus((e.target as Element | null)?.closest(".sd-tools details"));
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const open = tools.querySelector<HTMLDetailsElement>("details[open]");
+  if (!open) return;
+  open.open = false;
+  open.querySelector("summary")?.focus({ preventScroll: true });
+});
+
 function buildMusicMenu() {
-  const eq = h("span.sd-eq", { "aria-hidden": "true" }, h("i"), h("i"), h("i"));
-  const toggleBtn = h("button", { type: "button", onclick: () => bgm.toggle() }) as HTMLButtonElement;
+  const eq = h("span.sd-eq", { "aria-hidden": "true" }, h("i"), h("i"), h("i"), h("i"), h("i"));
   const trackName = h("span.sd-bgm-tname");
-  const shuffleIcon = s(
-    "svg",
-    { viewBox: "0 0 24 24", width: "12", height: "12", fill: "none", stroke: "currentColor", "stroke-width": "1.9", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" },
-    s("path", { d: "M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" }),
-  );
-  const shuffleBtn = h(
-    "button.sd-bgm-shuf",
-    { type: "button", "aria-label": t("Shuffle"), title: t("Shuffle"), onclick: () => bgm.toggleShuffle() },
-    shuffleIcon,
-  ) as HTMLButtonElement;
-  const trackRow = h(
-    "div.sd-bgm-track",
-    trackName,
-    h(
-      "div.sd-bgm-nav",
-      shuffleBtn,
-      h("button", { type: "button", "aria-label": t("Previous"), title: t("Previous"), onclick: () => bgm.prev() }, "‹"),
-      h("button", { type: "button", "aria-label": t("Next"), title: t("Next"), onclick: () => bgm.next() }, "›"),
-    ),
-  );
+  const trackNumber = h("span.sd-bgm-index");
+  const control = (label: string, glyph: string, onclick: () => void) =>
+    h("button", { type: "button", "aria-label": t(label), title: t(label), onclick }, icon(glyph));
+  const shuffle = control("Shuffle", "shuffle", () => bgm.toggleShuffle());
+  const prev = control("Previous", "prev", () => bgm.prev());
+  const next = control("Next", "next", () => bgm.next());
+  const toggle = control("Play music", "play", () => bgm.toggle());
+  toggle.className = "sd-bgm-toggle";
+  toggle.append(icon("pause"));
   const volLabel = h("span.sd-bgm-pct");
   const volInput = h("input", {
     type: "range",
@@ -165,98 +153,100 @@ function buildMusicMenu() {
     step: "1",
     "aria-label": t("Volume"),
   }) as HTMLInputElement;
-  volInput.addEventListener("input", () => {
-    bgm.setVolume(Number(volInput.value) / 100);
-  });
-  const hint = h("div.sd-bgm-hint");
-
-  const summary = h("summary.icon-btn.sd-bgm-btn", eq, h("span", t("Music")));
-  const panel = h(
-    "details.sd-bgm",
-    summary,
-    h(
-      "div.tool-menu.sd-bgm-menu",
-      toggleBtn,
-      trackRow,
-      h("label.sd-bgm-vol", h("span", t("Volume"), volLabel), volInput),
-      hint,
+  volInput.addEventListener("input", () => bgm.setVolume(Number(volInput.value) / 100));
+  const hint = h("span.sd-bgm-hint");
+  const panel = menu("bgm", "Music", eq,
+    h("div.tool-menu.sd-bgm-menu",
+      h("div.sd-bgm-head", hint, trackNumber),
+      trackName,
+      h("div.sd-bgm-nav", prev, toggle, next, shuffle),
+      h("label.sd-bgm-vol", h("span", t("Volume")), volInput, volLabel),
     ),
-  ) as HTMLDetailsElement;
-
-  panel.addEventListener("toggle", () => {
-    if (panel.open) closeAllMenus(panel);
-  });
+  );
 
   const sync = () => {
     const st = bgm.currentState;
     panel.dataset.state = st;
     const playing = st === "playing";
-    toggleBtn.setAttribute("aria-pressed", String(playing));
-    toggleBtn.textContent = playing ? t("Pause music") : t("Play music");
-    trackRow.hidden = bgm.trackCount <= 1;
-    shuffleBtn.setAttribute("aria-pressed", String(bgm.isShuffle));
-    if (bgm.trackCount > 1) {
-      trackName.textContent = `${bgm.currentTrackIndex + 1}/${bgm.trackCount} · ${bgm.currentTrackTitle}`;
-      trackName.title = bgm.currentTrackTitle;
-    }
+    toggle.title = t(playing ? "Pause music" : "Play music");
+    toggle.setAttribute("aria-label", toggle.title);
+    const multiple = bgm.trackCount > 1;
+    prev.hidden = next.hidden = shuffle.hidden = trackNumber.hidden = !multiple;
+    shuffle.setAttribute("aria-pressed", String(bgm.isShuffle));
+    trackNumber.textContent = `${bgm.currentTrackIndex + 1} / ${bgm.trackCount}`;
+    trackName.textContent = trackName.title = bgm.currentTrackTitle;
     const pct = Math.round(bgm.currentVolume * 100);
-    if (document.activeElement !== volInput) volInput.value = String(pct);
+    volInput.value = String(pct);
+    volInput.style.setProperty("--volume", `${pct}%`);
     volLabel.textContent = `${pct}%`;
-    hint.textContent =
-      st === "waiting"
-        ? t("Click anywhere to start")
-        : st === "playing"
-          ? t("Playing")
-          : t("Muted");
+    hint.textContent = t(st === "waiting" ? "Click anywhere to start" : playing ? "Playing" : "Muted");
   };
-
   sync();
   return { panel, sync };
 }
 
 let syncMusicUi: (() => void) | null = null;
 bgm.onChange(() => syncMusicUi?.());
+compactHud.addEventListener("change", renderTools);
 
 function renderTools() {
+  const compact = compactHud.matches;
   const weather = weatherChoice ?? asWeather(publicInfo?.theme_settings?.weather) ?? "auto";
   const music = buildMusicMenu();
   syncMusicUi = music.sync;
-  const languageMenu = menu(
-    "Language",
+
+  // Both layouts share the same choices and handlers. Compact screens show the choices inline.
+  function choices(key: string, label: string, glyph: string, options: [string, boolean, () => void][]) {
+    const list = h("div.sd-options", { role: "group", "aria-label": t(label) },
+      options.map(([name, active, action]) => h("button", {
+        type: "button",
+        "aria-pressed": String(active),
+        onclick: () => {
+          closeAllMenus();
+          action();
+          focusMenu(compact ? "more" : key);
+        },
+      }, name)),
+    );
+    return compact
+      ? h("div.sd-option-group", h("div.sd-option-label", icon(glyph), t(label)), list)
+      : menu(key, label, icon(glyph), h("div.tool-menu", list));
+  }
+
+  const languageMenu = choices("lang", "Language", "lang",
     langs.map(({ id, name }) => [name, currentLang() === id, () => void changeLanguage(id)]),
   );
-  const weatherMenu = menu(
-    "Weather",
-    (
-      [
-        ["auto", "Automatic"],
-        ["clear", "Clear skies"],
-        ["rain", "Rain"],
-      ] as const
-    ).map(([id, label]) => [
-      t(label),
-      weather === id,
-      () => {
+  const weatherMenu = choices("weather", "Weather", "sky",
+    ([["auto", "Automatic"], ["clear", "Clear skies"], ["rain", "Rain"]] as const).map(([id, name]) => [
+      t(name), weather === id, () => {
         weatherChoice = id;
         writePreference("timefall.weather", id);
         setWeather(id);
         renderTools();
-        tools.querySelector<HTMLElement>("details:last-of-type summary")?.focus();
       },
     ]),
   );
   const account = demoMode
     ? null
     : loggedIn
-      ? h("a.pill-btn", { href: "/admin" }, t("Administration"))
-      : h("button.pill-btn", { type: "button", onclick: () => publicInfo && showLogin(publicInfo) }, t("Sign in"));
-  tools.replaceChildren(
-    h("span.live", { role: "status" }, h("i", { "aria-hidden": "true" }), h("span")),
-    music.panel,
-    languageMenu,
-    weatherMenu,
-  );
-  if (account) tools.append(account);
+      ? h("a.sd-tab.pill-btn", { href: "/admin" }, icon("account"), h("span", t("Administration")))
+      : h("button.sd-tab.pill-btn", { type: "button", onclick: () => {
+          closeAllMenus();
+          if (publicInfo) showLogin(publicInfo);
+        } }, icon("account"), h("span", t("Sign in")));
+
+  const actions = h("div.sd-actions", music.panel);
+  tools.replaceChildren();
+  if (compact) {
+    const more = h("div.tool-menu.sd-more-menu", statusLine, languageMenu, weatherMenu);
+    actions.append(menu("more", "More", icon("sliders"), more));
+    if (account) (privateSite ? actions : more).append(account);
+  } else {
+    tools.append(statusLine);
+    actions.append(languageMenu, weatherMenu);
+    if (account) actions.append(account);
+  }
+  tools.append(actions);
   updateLinkState(state);
 }
 
@@ -344,6 +334,7 @@ async function changeLanguage(lang: Lang) {
   draw();
   refreshStrandingLang();
   refreshDrawerLang();
+  focusMenu(compactHud.matches ? "more" : "lang");
 }
 
 async function readHistory(uuid: string, hours: number, kind = "all"): Promise<HistoryRecord[]> {
@@ -487,6 +478,7 @@ async function poll() {
       publicInfo = info;
       const pageTitle = displaySiteName(info);
       if (pageTitle) document.title = pageTitle;
+      const wasPrivate = privateSite;
       if (info.private_site) {
         privateSite = !(await account).logged_in;
         if (privateSite) {
@@ -499,7 +491,7 @@ async function poll() {
         privateSite = false;
       }
       applyThemeSettings(info);
-      if (first || weatherChanged) renderTools();
+      if (first || weatherChanged || wasPrivate !== privateSite) renderTools();
       if (first) draw();
       if (!privateSite) {
         const fresh = await fleet;

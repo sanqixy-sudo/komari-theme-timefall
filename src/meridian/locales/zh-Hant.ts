@@ -1,6 +1,10 @@
 // Traditional Chinese locale (pruned to Timefall active keys).
 const dict: Record<string, string> = {
   "Connecting to nodes": "正在連接節點",
+  "Home": "概覽",
+  "Map": "地圖",
+  "Traffic": "流量",
+  "More": "更多",
   "World": "全球",
   "Asia": "亞洲",
   "Europe": "歐洲",

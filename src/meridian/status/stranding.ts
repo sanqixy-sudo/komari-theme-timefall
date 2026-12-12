@@ -8,16 +8,15 @@
 //
 // The page, in chapters: a title (the site's name, the network's state, four figures), I. the map
 // (the world flat, its points joined to the panel; a country with several servers opens up to show
-// each, and every server opens its own panel), II. the weather (throughput as a ridge of land), III.
-// the log (outages and recoveries, and each server's 30 days). The time, the live mark, the look and
-// the sign-in are quiet words along the bottom edge. The users' own page and the sign-in keep their
-// usual layout, in this look's colours.
+// each, and every server opens its own panel), II. throughput as a ridge of land, III. servers.
+// The bottom edge holds the chapter links and the site's own controls.
 import { mobileMap, zoneOf, mapGroups, projector, paintMobileMap, updateMobilePanel, type MapView as View } from './mobileMap'
 import { networkIntro } from './intro'
+import { bindChartPointer, clearChartPointer } from './chartPointer'
 import { currentLang, t, tCount } from '../i18n.ts'
 import { dayLevel, downText } from './avail'
 import { type Land, type SceneryConfig, landImage } from './sdland'
-import { clear, h, s, setText } from './dom'
+import { clear, h, icon, s, setText } from './dom'
 import { availText, bytes, dur, hm, isoLong, isoMD, localTime, now, nowDate, pad, pctText, placeOf, rate, regionName, weekDay } from './fmt'
 import type { StatusPayload, StatusServer } from './types'
 import { createServersView, type ServerListOptions, type ServersView } from '../../servers'
@@ -254,7 +253,7 @@ function applyChapterVisibility(root: HTMLElement | null) {
   if (!root) return
   const map: [string, boolean, string][] = [
     ['sdMapCh', visibleChapters.map, 'See the map'],
-    ['sdWeatherCh', visibleChapters.weather, 'The weather'],
+    ['sdWeatherCh', visibleChapters.weather, 'Traffic'],
     ['sdServersCh', visibleChapters.servers, 'Servers'],
   ]
   let firstId = ''
@@ -280,6 +279,8 @@ function applyChapterVisibility(root: HTMLElement | null) {
   }
   if (firstSec) firstSec.classList.add('sd-first-ch')
   if (lastSec) lastSec.classList.add('sd-last-ch')
+  const nav = root.querySelector<HTMLElement>('.sd-chap-nav')
+  if (nav) nav.hidden = !firstId
   const begin = root.querySelector('button.sd-begin') as HTMLElement | null
   if (begin) {
     begin.hidden = !firstId
@@ -407,11 +408,11 @@ function world() {
 // ================================================================ the page
 
 const CHAPTERS: [string, string, string][] = [
-  // id, numeral, title
-  ['sdTitle', '', 'Title'],
-  ['sdMapCh', 'I', 'The map'],
-  ['sdWeatherCh', 'II', 'The weather'],
-  ['sdServersCh', 'III', 'Servers'],
+  // section, icon, short navigation label
+  ['sdTitle', 'overview', 'Home'],
+  ['sdMapCh', 'globe', 'Map'],
+  ['sdWeatherCh', 'traffic', 'Traffic'],
+  ['sdServersCh', 'server', 'Servers'],
 ]
 
 export interface StrandingFlags {
@@ -436,19 +437,16 @@ function chapterHead(num: string, title: string, sub: string) {
 }
 
 function build(): HTMLElement {
-  const chTitle = (title: string) => t(title)
-  const where = h('span.sd-where', t('Title'))
   const nav = h(
     'nav.sd-chap-nav',
     { 'aria-label': t('Chapters') },
-    CHAPTERS.map(([id, num, title]) =>
-      h('button', { type: 'button', 'data-to': id, title: chTitle(title) }, h('i', { 'aria-hidden': 'true' }), h('span', num ? `${num} · ${chTitle(title)}` : chTitle(title))),
+    CHAPTERS.map(([id, glyph, title]) =>
+      h('button.sd-tab', { type: 'button', 'data-to': id, 'aria-controls': id }, icon(glyph), h('span', t(title))),
     ),
   )
   const el = h(
     'div#sdApp.sd-app',
-    h('footer.sd-hud', h('div.sd-hud-l', h('i.sd-diamond', { 'aria-hidden': 'true' }), where, h('span.sd-clock#sdClock')), h('div.sd-hud-r.sd-tools#sdTools')),
-    nav,
+    h('footer.sd-hud', nav, h('div.sd-tools#sdTools')),
     h(
       'div.sd-chapters',
       // the title
@@ -483,8 +481,8 @@ function build(): HTMLElement {
       ),
       h(
         'section.sd-ch#sdWeatherCh',
-        { 'aria-label': t('The weather') },
-        chapterHead('II', t('The weather'), t('How much data is moving through all servers, over the last half hour.')),
+        { 'aria-label': t('Traffic') },
+        chapterHead('II', t('Traffic'), t('How much data is moving through all servers, over the last half hour.')),
         h('dl.sd-readouts#sdReadouts'),
         h(
           'div.sd-ridge',
@@ -513,10 +511,10 @@ function build(): HTMLElement {
       for (const en of ents) {
         if (!en.isIntersecting) continue
         const id = (en.target as HTMLElement).id
-        const ch = CHAPTERS.find((c) => c[0] === id)
-        if (!ch) continue
-        setText(where, ch[1] ? `${ch[1]} · ${t(ch[2])}` : t(ch[2]))
-        nav.querySelectorAll('button').forEach((x) => x.toggleAttribute('aria-current', x.dataset.to === id))
+        nav.querySelectorAll('button').forEach((x) => {
+          if (x.dataset.to === id) x.setAttribute('aria-current', 'location')
+          else x.removeAttribute('aria-current')
+        })
       }
     },
     { rootMargin: '-45% 0px -50% 0px' },
@@ -552,9 +550,7 @@ function build(): HTMLElement {
         drawRidge()
       }
     }
-    ridgeCanvas.addEventListener('pointermove', pick)
-    ridgeCanvas.addEventListener('pointerdown', pick)
-    ridgeCanvas.addEventListener('pointerleave', () => {
+    bindChartPointer(ridgeCanvas, pick, () => {
       if (ridgeHoverIdx !== null) {
         ridgeHoverIdx = null
         drawRidge()
@@ -597,7 +593,7 @@ function mount() {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || !app || document.documentElement.classList.contains('drawer-open') || document.querySelector('dialog[open]')) return
+  if (e.key !== 'Escape' || !app || app.querySelector('.sd-hud details[open]') || document.documentElement.classList.contains('drawer-open') || document.querySelector('dialog[open]')) return
   if (openId != null) closeDossier()
   else if (zoomCc || zone) zoomOut()
 })
@@ -624,6 +620,7 @@ window.addEventListener(
 
 function unmount() {
   if (!app) return
+  clearChartPointer()
   openId = null
   dos = null
   serversView?.dispose()
@@ -666,7 +663,7 @@ function scrollToChapter(id: string, smooth = true) {
     return
   }
   const pad = parseFloat(getComputedStyle(target).paddingTop) || 0
-  const inset = Math.max(0, Math.min(86, pad - 44))
+  const inset = Math.max(0, Math.min(86, pad - (mobileMap.matches ? 26 : 44)))
   const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY + inset)
   window.scrollTo({ top, behavior })
 }

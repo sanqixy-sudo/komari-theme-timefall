@@ -9,6 +9,7 @@
 import { t } from '../i18n.ts'
 import { append, clear, h, icon } from './dom'
 import { C, TipRow, blocky, hideTip, monoPath, pixelColumns, rgba, segment, showTip, tangents, tokenSource } from './chart'
+import { bindChartPointer } from './chartPointer'
 import { bparts, clamp, hm, md, now } from './fmt'
 import { pingLegend } from './pingsum'
 import { historyNote } from './histstate'
@@ -328,6 +329,7 @@ class TimeChart {
   raf = 0
   pointer: [number, number] | null = null
   tipKey = ''
+  resetPointer: () => void
   ro: ResizeObserver
   plot = { x0: 0, x1: 0 }
 
@@ -339,9 +341,7 @@ class TimeChart {
     hub.charts.add(this)
     this.ro = new ResizeObserver(() => this.resize())
     this.ro.observe(cv)
-    let tipTimer = 0
     const move = (e: PointerEvent) => {
-      window.clearTimeout(tipTimer)
       const r = cv.getBoundingClientRect()
       const { x0, x1 } = this.plot
       if (x1 <= x0) return
@@ -353,32 +353,22 @@ class TimeChart {
     }
     const leave = () => {
       if (this.hub.owner !== this) return
+      this.pointer = null
       this.hub.t = null
       this.hub.owner = null
       this.tipKey = ''
       hideTip()
       this.redrawAll()
     }
-    cv.addEventListener('pointermove', move)
-    cv.addEventListener('pointerdown', move)
-    // on a touch screen the tip stays a moment after the finger lifts
-    cv.addEventListener('pointerleave', (e) => {
-      window.clearTimeout(tipTimer)
-      if (e.pointerType === 'touch') tipTimer = window.setTimeout(leave, 2500)
-      else leave()
-    })
+    this.resetPointer = bindChartPointer(cv, move, leave)
     this.resize()
   }
 
   destroy() {
+    this.resetPointer()
     this.ro.disconnect()
     this.hub.charts.delete(this)
     if (this.raf) cancelAnimationFrame(this.raf)
-    if (this.hub.owner === this) {
-      this.hub.owner = null
-      this.hub.t = null
-      hideTip()
-    }
   }
 
   set(tracks: Track[], from: number, to: number, step: number, fixedTop: number) {
@@ -966,7 +956,6 @@ export function serverHistory(
       window.clearInterval(timer)
       for (const c of cards.values()) c.destroy()
       cards.clear()
-      hideTip()
     },
   }
 }

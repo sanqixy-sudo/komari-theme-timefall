@@ -2,7 +2,7 @@
   "name": "Timefall · 时间雨",
   "short": "Timefall",
   "description": "时间雨晴雨场景、点阵地图、地区聚合、服务器总览、30天可用率与内置音乐。参考 Meridian 移植 · by sanqixy",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "sanqixy",
   "url": "https://github.com/sanqixy-sudo/komari-theme-timefall",
   "preview": "preview.png",
@@ -48,21 +48,21 @@
         "name": { "zh-CN": "显示第一章「地图」", "en": "Show Chapter I (Map)" },
         "type": "switch",
         "default": true,
-        "help": { "zh-CN": "关闭后隐藏全球点阵地图章节及对应导航点。", "en": "Toggle the interactive dot-matrix world map chapter." }
+        "help": { "zh-CN": "关闭后隐藏全球点阵地图章节及对应底栏入口。", "en": "Toggle the interactive dot-matrix world map chapter." }
       },
       {
         "key": "show_weather_chapter",
-        "name": { "zh-CN": "显示第二章「天气（吞吐山脊）」", "en": "Show Chapter II (Throughput Ridge)" },
+        "name": { "zh-CN": "显示第二章「流量（吞吐山脊）」", "en": "Show Chapter II (Throughput Ridge)" },
         "type": "switch",
         "default": true,
-        "help": { "zh-CN": "关闭后隐藏全站 30 分钟聚合吞吐山脊图章节及对应导航点。", "en": "Toggle the 30-minute aggregate throughput ridge chapter." }
+        "help": { "zh-CN": "关闭后隐藏全站 30 分钟聚合吞吐山脊图章节及对应底栏入口。", "en": "Toggle the 30-minute aggregate throughput ridge chapter." }
       },
       {
         "key": "show_servers_chapter",
         "name": { "zh-CN": "显示第三章「服务器」", "en": "Show Chapter III (Servers)" },
         "type": "switch",
         "default": true,
-        "help": { "zh-CN": "关闭后隐藏服务器状态卡片/列表总览章节及对应导航点。", "en": "Toggle the grouped server cards & list overview chapter." }
+        "help": { "zh-CN": "关闭后隐藏服务器状态卡片/列表总览章节及对应底栏入口。", "en": "Toggle the grouped server cards & list overview chapter." }
       },
       {
         "type": "title",

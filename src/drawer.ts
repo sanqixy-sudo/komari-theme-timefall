@@ -1,6 +1,7 @@
 import { t, tCount } from "./meridian/i18n";
 import { dayLevel, downText } from "./meridian/status/avail";
-import { FlowChart, figure, hideTip, motion, readColors, rsplit } from "./meridian/status/chart";
+import { FlowChart, figure, motion, readColors, rsplit } from "./meridian/status/chart";
+import { clearChartPointer } from "./meridian/status/chartPointer";
 import { ServerHistory, type SeriesPayload, serverHistory } from "./meridian/status/details";
 import { $, $$, append, clear, h, icon, setText } from "./meridian/status/dom";
 import {
@@ -174,6 +175,7 @@ export function openDrawer(sid: number) {
   if (!sv) return;
   if (D && D.sid === sv.id) return;
   closeDrawer(true);
+  clearChartPointer();
   D = buildDrawer(sv);
   const dr = $("#drawer");
   dr.setAttribute("aria-hidden", "false");
@@ -193,7 +195,7 @@ export function closeDrawer(immediate = false) {
   dr.classList.remove("open");
   dr.setAttribute("aria-hidden", "true");
   document.documentElement.classList.remove("drawer-open");
-  hideTip();
+  clearChartPointer();
   const done = () => {
     old.charts.forEach((c) => c.destroy());
     old.hist?.destroy();
