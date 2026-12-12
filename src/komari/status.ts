@@ -119,6 +119,7 @@ function timezoneFor(cc: string, lng?: number): string | undefined {
 
 export interface NodeMeta {
   uuid: string;
+  originalCity?: string;
   weight?: number;
   gpu?: string;
   group?: string;
@@ -144,11 +145,11 @@ export function makePayload(
   ipLocations?: Map<string, IpCityLocation>,
   availabilityByUuid?: Map<string, Availability>,
 ): StatusPayload {
-  const isZh = currentLang() !== "en";
+  const lang = currentLang();
   const coordinates = info.theme_settings?.custom_coordinates;
-  const localGeo = resolveNodesGeo(nodes, typeof coordinates === "string" ? coordinates : undefined, isZh);
+  const localGeo = resolveNodesGeo(nodes, typeof coordinates === "string" ? coordinates : undefined, lang);
   const geo = ipLocations && ipLocations.size > 0
-    ? applyIpCityLocations(nodes, localGeo, ipLocations, isZh)
+    ? applyIpCityLocations(nodes, localGeo, ipLocations, lang)
     : localGeo;
   const online = new Set(snapshot.online);
   const now = Math.floor(Date.now() / 1000);
@@ -157,8 +158,10 @@ export function makePayload(
   const servers = nodes.map((node): StatusServer => {
     const id = nodeId(node.uuid);
     activeIds.add(id);
+    const location = geo.get(node.uuid);
     nodeMetaById.set(id, {
       uuid: node.uuid,
+      originalCity: location?.originalCity,
       weight: node.weight ?? 0,
       gpu: node.gpu_name || undefined,
       group: node.group || undefined,
@@ -173,7 +176,6 @@ export function makePayload(
       events.push({ t: now, server_id: id, kind: isOnline ? "online" : "offline", message: "" });
     }
     lastState.set(id, isOnline);
-    const location = geo.get(node.uuid);
     const live = snapshot.data[node.uuid];
     const { totalUp = 0, totalDown = 0, up = 0, down = 0 } = live?.network ?? {};
     const quota = node.traffic_limit;

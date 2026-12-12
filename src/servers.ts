@@ -425,7 +425,7 @@ export function createServersView(
       if (statusFilter === "warn" && !(sv.online && lastLevel(sv) === "warn")) return false;
       if (q) {
         const meta = getNodeMeta(sv.id);
-        const hay = `${sv.name} ${sv.city} ${sv.cc} ${placeOf(sv.city, sv.cc)} ${meta?.group ?? ""} ${meta?.tags ?? ""} ${meta?.remark ?? ""} ${sv.host?.os ?? ""}`.toLowerCase();
+        const hay = `${sv.name} ${sv.city} ${meta?.originalCity ?? ""} ${sv.cc} ${placeOf(sv.city, sv.cc)} ${meta?.group ?? ""} ${meta?.tags ?? ""} ${meta?.remark ?? ""} ${sv.host?.os ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;

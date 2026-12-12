@@ -10,7 +10,8 @@
 // (the world flat, its points joined to the panel; a country with several servers opens up to show
 // each, and every server opens its own panel), II. throughput as a ridge of land, III. servers.
 // The bottom edge holds the chapter links and the site's own controls.
-import { mobileMap, zoneOf, mapGroups, projector, paintMobileMap, updateMobilePanel, type MapView as View } from './mobileMap'
+import { mobileMap, zoneOf, mapGroups, paintMobileMap, updateMobilePanel } from './mobileMap'
+import { WORLD, worldView, fitView, projector, type MapView as View } from './mapView'
 import { networkIntro } from './intro'
 import { bindChartPointer, clearChartPointer } from './chartPointer'
 import { currentLang, t, tCount } from '../i18n.ts'
@@ -790,7 +791,6 @@ function renderTitle(p: StatusPayload | null, level: Level, emptyMessage = 'Read
 let mapObserver: IntersectionObserver | null = null
 let mapNear = false
 let zone = ''
-const WORLD: View = { lon0: -180, lon1: 180, lat0: -58, lat1: 80 }
 let view: View = { ...WORLD }
 // the map's width over its height (its degrees are square on the screen)
 const mapAspect = () => {
@@ -800,34 +800,17 @@ const mapAspect = () => {
 // Phones start at the full world. Region and country views fit the current fleet.
 function homeView(): View {
   const a = mapAspect()
+  const pts = mapServers.filter((x) => x.loc).map((x) => x.loc!)
+  if (mapHub) pts.push([mapHub.lat, mapHub.lon])
   if (mobileMap.matches) {
     if (zone) {
       const pts = mapServers.filter(s => s.loc && zoneOf(s) === zone).map(s => s.loc!)
       if (pts.length) return fitView(pts, 42, a)
     }
-    return { ...WORLD, globe: 1 }
+    return { ...worldView(pts), globe: 1 }
   }
-  if (a > 2.2) return { ...WORLD }
-  const pts = mapServers.filter((x) => x.loc).map((x) => x.loc!)
-  if (mapHub) pts.push([mapHub.lat, mapHub.lon])
-  if (!pts.length) return { ...WORLD }
+  if (a > 2.2 || !pts.length) return worldView(pts)
   return fitView(pts, 60, a)
-}
-function fitView(pts: [number, number][], minLon: number, a: number): View {
-  const lats = pts.map((x) => x[0])
-  const lons = pts.map((x) => x[1])
-  const cLat = (Math.min(...lats) + Math.max(...lats)) / 2
-  const cLon = (Math.min(...lons) + Math.max(...lons)) / 2
-  let lonSpan = Math.max(minLon, (Math.max(...lons) - Math.min(...lons)) * 1.5)
-  let latSpan = lonSpan / a
-  const needLat = Math.max(minLon / a, (Math.max(...lats) - Math.min(...lats)) * 1.6)
-  if (latSpan < needLat) {
-    latSpan = needLat
-    lonSpan = latSpan * a
-  }
-  latSpan = Math.min(latSpan, 150)
-  const lat1 = clamp(cLat + latSpan / 2, -60 + latSpan, 85)
-  return { lon0: cLon - lonSpan / 2, lon1: cLon + lonSpan / 2, lat0: lat1 - latSpan, lat1 }
 }
 let zoomCc: string | null = null
 function currentMapView(): View {
@@ -869,12 +852,15 @@ async function loadMask() {
   try {
     const r = await fetch(`${import.meta.env.BASE_URL}terrain/land.json`)
     if (!r.ok) return
-    const d = (await r.json()) as { kind?: string; res: number; h: number; rows: number[][] }
+    const d = (await r.json()) as { v: number; kind?: string; res: number; h: number; rows: number[][] }
     if (d.kind !== 'mask' || !Array.isArray(d.rows)) return
     mask = {
       res: d.res,
       h: d.h,
-      edges: d.rows.map((runs) => {
+      edges: d.rows.map((runs, row) => {
+        // In the bundled v3 mask the Antarctic coastline crosses the date line at
+        // 84.35°S. Below the crossing the first run starts on land, even at the pole.
+        if (d.v === 3 && (row + .5) * d.res >= 174.35) runs = [0, ...runs]
         const e = new Int32Array(runs.length)
         let c = 0
         runs.forEach((n, i) => {
@@ -984,10 +970,11 @@ function drawMap() {
   const r = clamp((deg / span) * w * 0.3, 0.6, 1.7)
   g.fillStyle = span > 150 ? 'rgba(160, 196, 250, .52)' : 'rgba(160, 196, 250, .36)'
   g.beginPath()
-  for (let lat = view.lat1 - deg / 2; lat > view.lat0; lat -= deg) {
+  const latStep = Math.max(mask.res, deg * (view.lat1 - view.lat0) * w / (span * ht))
+  for (let lat = view.lat1 - latStep / 2; lat > view.lat0; lat -= latStep) {
     const y = mapY(lat) * ht
     for (let lon = Math.floor(view.lon0 / deg) * deg + deg / 2; lon < view.lon1; lon += deg) {
-      if (!isLand(lat, lon)) continue
+      if (Math.abs(lon) > 180 || !isLand(lat, lon)) continue
       const x = mapX(lon) * w
       g.moveTo(x + r, y)
       g.arc(x, y, r, 0, TAU)
@@ -1001,6 +988,7 @@ function drawMap() {
     g.lineJoin = 'round'
     g.beginPath()
     for (const { pts: l, box } of coast) {
+      if (box[3] === -90) continue // polygon seam, not a shoreline
       // only the lines that reach into the view
       if (box[2] < view.lon0 || box[0] > view.lon1 || box[3] < view.lat0 || box[1] > view.lat1) continue
       let drawn = false

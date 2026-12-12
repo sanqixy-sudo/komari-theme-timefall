@@ -91,6 +91,7 @@ export interface ResolvedNodeGeo {
   lng: number;
   countryCode: string;
   cityLabel: string;
+  originalCity?: string;
   source: "explicit" | "ip" | "city" | "country";
   clusterKey: string;
 }

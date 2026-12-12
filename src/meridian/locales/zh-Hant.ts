@@ -11,6 +11,7 @@ const dict: Record<string, string> = {
   "North America": "北美",
   "South America": "南美",
   "Africa": "非洲",
+  "Antarctica": "南極洲",
   "Oceania": "大洋洲",
   "Other": "其他",
   "Region": "地區",

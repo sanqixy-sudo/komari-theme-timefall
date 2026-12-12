@@ -2,7 +2,7 @@
   "name": "Timefall · 时间雨",
   "short": "Timefall",
   "description": "时间雨晴雨场景、点阵地图、地区聚合、服务器总览、30天可用率与内置音乐。参考 Meridian 移植 · by sanqixy",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "author": "sanqixy",
   "url": "https://github.com/sanqixy-sudo/komari-theme-timefall",
   "preview": "preview.png",

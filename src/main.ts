@@ -24,6 +24,7 @@ import {
 import { komariApi, type HistoryRecord } from "./komari/api";
 import { fetchFleetAvailability } from "./komari/availability";
 import { resolveNodesGeo } from "./komari/cityResolver";
+import { loadCityNames } from "./komari/cityNames";
 import { getNodePublicIps, readCachedIpLocations, resolveNodeIpCities, type IpCityLocation } from "./komari/ipGeo";
 import { buildKomariSeries, rangeToHours } from "./komari/series";
 import { displaySiteName, last30Days, makePayload, nodeId, nodeLevel, setWarnThreshold } from "./komari/status";
@@ -273,6 +274,7 @@ function draw() {
   );
   strandingUpdate(payload, nodeLevel, { events: true });
   syncDrawerPayload(payload);
+  loadCityNames(payload.servers, currentLang(), draw);
 }
 
 async function refreshAvailability() {
@@ -302,7 +304,7 @@ function syncIpGeolocation() {
     return;
   }
   const coordinates = publicInfo.theme_settings?.custom_coordinates;
-  const localGeo = resolveNodesGeo(nodes, typeof coordinates === "string" ? coordinates : undefined, currentLang() !== "en");
+  const localGeo = resolveNodesGeo(nodes, typeof coordinates === "string" ? coordinates : undefined, currentLang());
   const lookupNodes = nodes.filter((node) => localGeo.get(node.uuid)?.source !== "explicit");
   const sig = lookupNodes.map((n) => `${n.uuid}:${getNodePublicIps(n).join(",")}`).join("|");
   if (sig === ipLookupSig) return;

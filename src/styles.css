@@ -801,6 +801,7 @@ a:hover { text-decoration: underline; }
   }
   .sd-place span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .sd-place span:first-child { text-align: left; }
+  .sd-place small { display: block; margin: 2px 0 0 16px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: #9eb5cd; }
   .sd-place span:nth-child(2) { text-align: center; }
   .sd-place span:nth-child(3) { color: #aacdff; }
   .sd-place-head { cursor: default; font-size: 11px; min-height: 30px; color: #a9bed7; }

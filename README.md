@@ -55,6 +55,8 @@
 
 - **原版时间雨沉浸场景**：默认从 NodeImage 加载 Meridian 原版晴天青翠山谷与雨天暗色海岸场景，失败或超时可回退本地（另附冰川/玄武岩海岸预设），支持三层风向雨丝 Canvas 动画、漂浮开罗尔微粒与节点离线焦油手印；支持后台一键更换自定义晴天 / 雨天壁纸直链。
 - **交互式点阵世界地图**：基于 Natural Earth 陆地掩码与海岸线矢量绘制，支持多节点国家自动聚合、点击平滑放大展开单节点、面板至节点连线以及侧边快速摘要卡片。
+- **全球离线地名库**：简繁中文界面按节点所在地区加载译名，覆盖 226 个国家和地区，另补常见机房城镇、香港街区及南极科考站。地图、卡片和详情共用译名，搜索支持原名。未收录的地名保留原文。地名翻译不调用第三方服务，IP 定位仍由 `ip_geolocation` 独立控制。
+- **南极洲节点**：有南纬 58° 以南的节点或面板时，全球视图自动向南展开。节点地区可填 `AQ` 或 🇦🇶，只有地区信息时显示近似位置。指定坐标可用 `loc:-90,0` 标注南极点。手机端有南极洲节点时会显示对应筛选项。
 - **多层级精准定位**：优先级为 `自定义坐标 JSON / 标签 loc:lat,lng` → `公网 IP 机房城市查询（30 天 localStorage 持久缓存，多接口自动容灾）` → `内置中英文城市与常见机房代号离线词库（DC2–DC9 / LAX / NRT / FSN / NBG / SBG 等）` → `国家近似位置`。
 - **真实 30 天可用率计算**：通过 Komari `public:queryMetrics` 批量拉取全站历史指标自动计算 30 天与 24 小时可用率及每日停机时长（旧版 Komari 自动回退 `/api/records/load`，暂无历史时自动展示实时在线率）。
 - **交互式吞吐山脊**在第二章「流量」展示全站近 30 分钟的收发速率。鼠标悬停或触控滑动可查看精确时间、总吞吐和收发速率。
@@ -128,6 +130,8 @@ npm run dev
 npm run package
 ```
 
+地名数据已随源码提交，正常构建无需下载。维护译名时可修改 [机房地名补充表](scripts/hosting-cities.txt)，用 Node.js 22.6+ 执行 `node --experimental-strip-types scripts/build-city-names.mjs` 重新生成地区文件。可在命令末尾传入本地 `ne_10m_populated_places.zip` 路径，脚本会校验 5.1.2 版压缩包的 SHA-256。生成过程使用 [OpenCC.js](https://github.com/nk2028/opencc-js) 处理字形，浏览器无需加载转换引擎。
+
 如需在本地开发时对接真实 Komari 实例，可在项目根目录新建 `.env.local`：
 
 ```env
@@ -139,5 +143,5 @@ VITE_API_TARGET=https://your-komari.example.com
 ## 致谢与开源协议
 
 - **上游参考项目**：本主题的 Stranding 视觉体系、点阵地图、晴雨场景、图表引擎及多语言基础移植自 **[Dokoyamo-Lisa/Meridian](https://github.com/Dokoyamo-Lisa/Meridian)**（commit `ab0adf81173b30f1f04121bb2b82879a587dcccd`），遵循 **[GNU AGPL-3.0](LICENSE)** 开源协议，完整源码随主题安装包 `dist/source.zip` 一并分发。
-- **地图与地理数据**：世界陆地掩码与海岸线数据来自 [Natural Earth](https://www.naturalearthdata.com/)；部分区域定位参考数据沿用 [Atlas MIT 许可](public/licenses/atlas-MIT.txt)。
+- **地图与地理数据**：世界陆地掩码、海岸线和 [1:10m 城镇数据](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/) 来自 Natural Earth（[公有领域](https://www.naturalearthdata.com/about/terms-of-use/)）。部分区域定位参考数据沿用 [Atlas MIT 许可](public/licenses/atlas-MIT.txt)。
 - **适配平台**：[Komari Monitor](https://github.com/komari-monitor/komari)。

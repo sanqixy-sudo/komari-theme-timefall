@@ -1,0 +1,425 @@
+# Country code, simplified Chinese name, then exact aliases separated by |.
+# Overrides for hosting locations, districts, and alternate names returned by IP providers.
+US 帕洛阿尔托 Palo Alto
+US 东帕洛阿尔托 East Palo Alto
+US 奥兰治 Orange
+US 马纳萨斯 Manassas
+US 马纳萨斯帕克 Manassas Park
+US 阿什本 Ashburn
+US 斯特林 Sterling
+US 赫恩登 Herndon
+US 雷斯顿 Reston
+US 尚蒂伊 Chantilly
+US 博伊顿 Boydton
+US 沃伦顿 Warrenton
+US 利斯堡 Leesburg
+US 杜勒斯 Dulles
+US 弗吉尼亚海滩 Virginia Beach
+US 阿灵顿 Arlington
+US 华盛顿 Washington
+US 华盛顿特区 Washington DC|District of Columbia
+US 纽约 New York City|NYC
+US 曼哈顿 Manhattan
+US 布鲁克林 Brooklyn
+US 皇后区 Queens
+US 新泽西 New Jersey
+US 锡考克斯 Secaucus
+US 皮斯卡特维 Piscataway
+US 北卑尔根 North Bergen
+US 威霍肯 Weehawken
+US 泽西市 Jersey City
+US 克利夫顿 Clifton
+US 爱迪生 Edison
+US 卡特雷特 Carteret
+US 威尔明顿 Wilmington
+US 阿伦敦 Allentown
+US 圣路易斯 Saint Louis|St Louis
+US 圣保罗 Saint Paul|St Paul
+US 南本德 South Bend
+US 埃尔克格罗夫村 Elk Grove Village
+US 奥罗拉 Aurora
+US 伦巴第 Lombard
+US 夏延 Cheyenne
+US 康瑟尔布拉夫斯 Council Bluffs
+US 得梅因 Des Moines
+US 西得梅因 West Des Moines
+US 奥马哈 Omaha
+US 新奥尔巴尼 New Albany
+US 哥伦布 Columbus
+US 纽瓦克 Newark
+US 奥斯汀 Austin
+US 欧文 Irving
+US 理查森 Richardson
+US 普莱诺 Plano
+US 卡罗尔顿 Carrollton
+US 沃思堡 Fort Worth|Ft Worth
+US 圣安东尼奥 San Antonio
+US 圣何塞 San Jose
+US 桑尼维尔 Sunnyvale
+US 山景城 Mountain View
+US 门洛帕克 Menlo Park
+US 库比蒂诺 Cupertino
+US 米尔皮塔斯 Milpitas
+US 红木城 Redwood City
+US 圣马特奥 San Mateo
+US 圣克拉拉 Santa Clara
+US 伯林格姆 Burlingame
+US 海沃德 Hayward
+US 纽波特比奇 Newport Beach
+US 尔湾 Irvine
+US 圣安娜 Santa Ana
+US 阿纳海姆 Anaheim
+US 托伦斯 Torrance
+US 埃尔塞贡多 El Segundo
+US 阿罕布拉 Alhambra
+US 亨德森 Henderson
+US 钱德勒 Chandler
+US 梅萨 Mesa
+US 希尔斯伯勒 Hillsboro
+US 比弗顿 Beaverton
+US 达尔斯 The Dalles
+US 博德曼 Boardman
+US 尤马蒂拉 Umatilla
+US 昆西 Quincy
+US 图克维拉 Tukwila
+US 贝尔维尤 Bellevue
+US 雷德蒙德 Redmond
+US 柯克兰 Kirkland
+US 圣克拉里塔 Santa Clarita
+US 迈阿密海滩 Miami Beach
+US 多拉尔 Doral
+US 劳德代尔堡 Fort Lauderdale
+US 坦帕 Tampa
+US 杰克逊维尔 Jacksonville
+CA 博阿努瓦 Beauharnois|BHS
+CA 蒙特利尔 Montreal
+CA 魁北克市 Quebec City|Quebec
+CA 多伦多 Toronto
+CA 万锦 Markham
+CA 密西沙加 Mississauga
+CA 旺市 Vaughan
+CA 列治文 Richmond
+CA 本拿比 Burnaby
+CA 布兰普顿 Brampton
+CA 拉瓦尔 Laval
+CA 圣洛朗 Saint Laurent|St Laurent
+CA 滑铁卢 Waterloo
+CA 温哥华 Vancouver
+BR 圣保罗 Sao Paulo
+BR 巴鲁埃里 Barueri
+BR 奥萨斯库 Osasco
+BR 坎皮纳斯 Campinas
+BR 维涅杜 Vinhedo
+BR 福塔莱萨 Fortaleza
+BR 里约热内卢 Rio de Janeiro
+MX 克雷塔罗 Queretaro|Santiago de Queretaro
+MX 墨西哥城 Ciudad de Mexico
+AR 布宜诺斯艾利斯 Buenos Aires
+CO 波哥大 Bogota
+PE 利马 Lima
+CL 圣地亚哥 Santiago de Chile
+
+DE 纽伦堡 Nuremberg|Nürnberg|Nuernberg|NBG
+DE 法兰克福 Frankfurt am Main|Frankfurt Main|Frankfurt a.M.
+DE 法尔肯施泰因 Falkenstein|Falkenstein Vogtl.|Falkenstein/Vogtland
+DE 杜塞尔多夫 Düsseldorf|Duesseldorf
+DE 汉堡 Hamburg
+DE 慕尼黑 München|Muenchen
+DE 科隆 Köln|Koeln|Cologne
+DE 汉诺威 Hannover|Hanover
+DE 林堡 Limburg|Limburg an der Lahn
+DE 埃尔兰根 Erlangen
+DE 埃施博恩 Eschborn
+DE 美因河畔奥芬巴赫 Offenbach|Offenbach am Main
+DE 卡尔斯鲁厄 Karlsruhe
+DE 达姆施塔特 Darmstadt
+DE 杜伊斯堡 Duisburg
+DE 德累斯顿 Dresden
+DE 埃尔福特 Erfurt
+DE 埃森 Essen
+DE 柏林 Berlin
+DE 施特拉伦 Straelen
+FR 鲁贝 Roubaix
+FR 格拉沃利讷 Gravelines
+FR 斯特拉斯堡 Strasbourg
+FR 巴黎 Paris
+FR 马赛 Marseille
+FR 鲁昂 Rouen
+FR 图卢兹 Toulouse
+FR 里尔 Lille
+FR 库尔伯瓦 Courbevoie
+FR 欧贝维利耶 Aubervilliers
+FR 圣但尼 Saint Denis|St Denis
+FR 潘坦 Pantin
+FR 塞纳河畔维特里 Vitry sur Seine
+NL 阿姆斯特丹 Amsterdam
+NL 德龙滕 Dronten
+NL 纳尔德韦克 Naaldwijk
+NL 哈勒姆 Haarlem
+NL 斯希普霍尔 Schiphol|Schiphol Rijk
+NL 阿姆斯特尔芬 Amstelveen
+NL 阿尔梅勒 Almere
+NL 鹿特丹 Rotterdam
+NL 埃姆斯港 Eemshaven
+NL 赞丹 Zaandam
+NL 斯滕贝亨 Steenbergen
+NL 梅珀尔 Meppel
+NL 沃尔默 Wormer
+GB 伦敦 London|City of London
+GB 斯劳 Slough
+GB 朴茨茅斯 Portsmouth
+GB 梅德斯通 Maidstone
+GB 梅登黑德 Maidenhead
+GB 雷丁 Reading
+GB 恩菲尔德 Enfield
+GB 克劳利 Crawley
+GB 考文垂 Coventry
+GB 米尔顿凯恩斯 Milton Keynes
+GB 海斯 Hayes
+GB 道克兰兹 Docklands
+GB 纽卡斯尔 Newcastle upon Tyne
+IE 都柏林 Dublin
+IE 克朗肖 Clonshaugh
+FI 图苏拉 Tuusula
+FI 赫尔辛基 Helsinki
+FI 埃斯波 Espoo
+FI 万塔 Vantaa
+FI 哈米纳 Hamina
+SE 基斯塔 Kista
+SE 索尔纳 Solna
+SE 厄勒布鲁 Orebro
+SE 吕勒奥 Lulea
+NO 桑讷菲尤尔 Sandefjord
+NO 克里斯蒂安桑 Kristiansand
+DK 哥本哈根 Copenhagen|København
+IS 雷克雅未克 Reykjavik
+IS 凯夫拉维克 Keflavik
+BE 布鲁塞尔 Brussels|Bruxelles|Brussel
+BE 圣吉兰 Saint Ghislain
+LU 比森 Bissen
+LU 贝唐堡 Bettembourg
+LU 施泰因瑟尔 Steinsel
+CH 苏黎世 Zürich|Zuerich
+CH 格拉特布鲁格 Glattbrugg
+CH 日内瓦 Geneva|Genève
+AT 维也纳 Wien
+IT 米兰 Milano
+IT 罗马 Roma
+IT 贝加莫 Bergamo
+IT 阿雷佐 Arezzo
+ES 巴塞罗那 Barcelona
+PT 里斯本 Lisboa
+PL 华沙 Warszawa
+PL 弗罗茨瓦夫 Wrocław
+PL 克拉科夫 Kraków
+PL 波兹南 Poznań
+CZ 布拉格 Prague|Praha
+CZ 布尔诺 Brno
+RO 布加勒斯特 Bucuresti
+BG 索非亚 Sofia
+UA 基辅 Kyiv|Kiev|Київ
+UA 利沃夫 Lviv|Lvov
+MD 基希讷乌 Chisinau|Kishinev
+RU 莫斯科 Moskva|Москва
+RU 圣彼得堡 Saint Petersburg|St Petersburg|Sankt Peterburg|Санкт-Петербург
+RU 海参崴 Vladivostok|Владивосток
+RU 新西伯利亚 Novosibirsk
+RU 叶卡捷琳堡 Yekaterinburg|Ekaterinburg
+RU 伯力 Khabarovsk|Хабаровск
+TR 伊斯坦布尔 Istanbul
+TR 布尔萨 Bursa
+
+HK 香港 Hong Kong|Hong Kong SAR|HKG
+HK 香港岛 Hong Kong Island
+HK 葵涌 Kwai Chung
+HK 石硖尾 Shek Kip Mei
+HK 九龙 Kowloon|Kowloon Peninsula
+HK 九龙城 Kowloon City|Kowloon City District
+HK 九龙湾 Kowloon Bay
+HK 九龙塘 Kowloon Tong
+HK 九龙东 Kowloon East
+HK 新界 New Territories
+HK 中环 Central|Central District
+HK 中西区 Central and Western|Central and Western District
+HK 上环 Sheung Wan
+HK 西环 Sai Wan
+HK 湾仔 Wan Chai|Wan Chai District
+HK 铜锣湾 Causeway Bay
+HK 北角 North Point
+HK 柴湾 Chai Wan
+HK 鲗鱼涌 Quarry Bay
+HK 香港仔 Aberdeen
+HK 黄竹坑 Wong Chuk Hang
+HK 沙田 Sha Tin|Sha Tin District
+HK 火炭 Fo Tan
+HK 大埔 Tai Po|Tai Po District
+HK 青衣 Tsing Yi|Tsing Yi Island
+HK 葵青 Kwai Tsing|Kwai Tsing District
+HK 荃湾 Tsuen Wan|Tsuen Wan District
+HK 屯门 Tuen Mun|Tuen Mun District
+HK 元朗 Yuen Long|Yuen Long District
+HK 天水围 Tin Shui Wai
+HK 上水 Sheung Shui
+HK 粉岭 Fanling
+HK 观塘 Kwun Tong|Kwun Tong District
+HK 牛头角 Ngau Tau Kok
+HK 将军澳 Tseung Kwan O|Tseung Kwan O Industrial Estate
+HK 西贡 Sai Kung|Sai Kung District
+HK 油尖旺 Yau Tsim Mong|Yau Tsim Mong District
+HK 油麻地 Yau Ma Tei
+HK 尖沙咀 Tsim Sha Tsui
+HK 旺角 Mong Kok
+HK 红磡 Hung Hom
+HK 长沙湾 Cheung Sha Wan
+HK 荔枝角 Lai Chi Kok
+HK 深水埗 Sham Shui Po|Sham Shui Po District
+HK 新蒲岗 San Po Kong
+HK 黄大仙 Wong Tai Sin|Wong Tai Sin District
+HK 钻石山 Diamond Hill
+HK 大角咀 Tai Kok Tsui
+HK 马鞍山 Ma On Shan
+MO 澳门 Macao|Macau
+MO 氹仔 Taipa
+MO 路环 Coloane
+TW 台北 Taipei City
+TW 新北 New Taipei|New Taipei City
+TW 桃园 Taoyuan City|Taoyuan
+TW 台中 Taichung City|Taichung
+TW 台南 Tainan City|Tainan
+TW 高雄 Kaohsiung City
+TW 彰化 Changhua County|Changhua
+TW 新竹 Hsinchu City|Hsinchu
+TW 内湖 Neihu|Neihu District
+TW 板桥 Banqiao|Banqiao District
+CN 北京 Beijing City|Beijing Shi
+CN 上海 Shanghai City|Shanghai Shi
+CN 香港 Hong Kong
+CN 澳门 Macao|Macau
+CN 廊坊 Langfang
+CN 张家口 Zhangjiakou
+CN 东莞 Dongguan
+CN 佛山 Foshan
+CN 惠州 Huizhou
+CN 贵安 Gui'an
+CN 乌兰察布 Ulanqab|Wulanchabu
+CN 呼和浩特 Hohhot|Huhehaote
+CN 南通 Nantong
+CN 嘉兴 Jiaxing
+CN 昆山 Kunshan
+CN 惠山 Huishan
+CN 宿迁 Suqian
+CN 扬州 Yangzhou
+CN 中山 Zhongshan
+CN 厦门 Xiamen
+CN 福州 Fuzhou
+CN 郑州 Zhengzhou
+CN 天津 Tianjin
+CN 大连 Dalian
+CN 长沙 Changsha
+CN 西安 Xian
+CN 合肥 Hefei
+CN 南昌 Nanchang
+CN 贵阳 Guiyang
+JP 东京 Tokyo|Tokyo-to|Tokyo Prefecture|東京|東京都
+JP 新宿 Shinjuku|Shinjuku-ku|Shinjuku City
+JP 涩谷 Shibuya|Shibuya-ku|Shibuya City
+JP 千代田 Chiyoda|Chiyoda-ku|Chiyoda City
+JP 港区 Minato|Minato-ku|Minato City
+JP 品川 Shinagawa|Shinagawa-ku|Shinagawa City
+JP 江东 Koto|Koto-ku|Koto City
+JP 中央区 Chuo-ku|Chuo City
+JP 丰岛 Toshima|Toshima-ku|Toshima City
+JP 大田区 Ota-ku|Ota City
+JP 文京 Bunkyo|Bunkyo-ku
+JP 千叶 Chiba|Chiba City
+JP 印西 Inzai|Inzai City
+JP 成田 Narita
+JP 大阪 Osaka City|Osaka-fu|大阪市
+JP 横滨 Yokohama|Yokohama City
+JP 埼玉 Saitama
+JP 川崎 Kawasaki
+JP 神户 Kobe
+JP 名古屋 Nagoya
+JP 仙台 Sendai
+JP 冲绳 Okinawa
+KR 首尔 Seoul|Seoul Special City|서울
+KR 仁川 Incheon
+KR 釜山 Busan|Pusan
+KR 城南 Seongnam|Seongnam-si
+KR 水原 Suwon|Suwon-si
+KR 龙仁 Yongin|Yongin-si
+SG 新加坡 Singapore|Singapore City|Singapore Central|SGP
+SG 裕廊 Jurong
+SG 裕廊东 Jurong East
+SG 榜鹅 Punggol
+SG 大巴窑 Toa Payoh
+SG 巴耶利峇 Paya Lebar
+SG 樟宜 Changi
+SG 淡滨尼 Tampines
+SG 大士 Tuas
+SG 兀兰 Woodlands
+SG 洛阳 Loyang
+MY 柔佛巴鲁 Johor Bahru|Johor Baru
+MY 赛城 Cyberjaya
+MY 八打灵再也 Petaling Jaya
+MY 沙阿拉姆 Shah Alam
+MY 古来 Kulai
+MY 依斯干达公主城 Iskandar Puteri|Nusajaya
+ID 雅加达 Jakarta|Jakarta Pusat
+ID 巴淡岛 Batam
+ID 勿加泗 Bekasi
+ID 芝卡朗 Cikarang
+TH 曼谷 Bangkok|Krung Thep Maha Nakhon
+VN 胡志明市 Ho Chi Minh City|Saigon|Thanh pho Ho Chi Minh
+VN 河内 Hanoi|Ha Noi
+VN 岘港 Da Nang
+PH 奎松市 Quezon City
+PH 马卡蒂 Makati|Makati City
+IN 班加罗尔 Bengaluru|Bangalore
+IN 德里 Delhi
+IN 新德里 New Delhi
+IN 孟买 Mumbai|Bombay
+IN 新孟买 Navi Mumbai
+IN 金奈 Chennai|Madras
+IN 海得拉巴 Hyderabad
+IN 浦那 Pune
+IN 诺伊达 Noida
+IN 古尔冈 Gurgaon|Gurugram
+IN 加尔各答 Kolkata|Calcutta
+BD 达卡 Dhaka
+PK 卡拉奇 Karachi
+AE 阿布扎比 Abu Dhabi
+AE 迪拜 Dubai
+IL 特拉维夫 Tel Aviv Yafo|Tel Aviv Jaffa
+SA 吉达 Jeddah
+SA 利雅得 Riyadh
+BH 麦纳麦 Manama
+QA 多哈 Doha
+KZ 阿拉木图 Almaty
+AU 悉尼 Sydney
+AU 墨尔本 Melbourne
+AU 布里斯班 Brisbane
+AU 亚历山德里亚 Alexandria
+AU 麦格理公园 Macquarie Park
+NZ 奥克兰 Auckland
+ZA 约翰内斯堡 Johannesburg
+ZA 开普敦 Cape Town
+ZA 德班 Durban
+ZA 米德兰 Midrand
+NG 拉各斯 Lagos
+KE 内罗毕 Nairobi
+EG 开罗 Cairo
+MA 卡萨布兰卡 Casablanca
+GH 阿克拉 Accra
+MU 路易港 Port Louis
+
+AQ 麦克默多站 McMurdo|McMurdo Station
+AQ 阿蒙森-斯科特南极站 South Pole|Amundsen Scott|Amundsen Scott South Pole Station
+AQ 长城站 Great Wall|Great Wall Station
+AQ 中山站 Zhongshan|Zhongshan Station
+AQ 昆仑站 Kunlun|Kunlun Station
+AQ 泰山站 Taishan|Taishan Station
+AQ 秦岭站 Qinling|Qinling Station
+AQ 东方站 Vostok|Vostok Station
+AQ 罗瑟拉站 Rothera|Rothera Research Station
+AQ 斯科特基地 Scott Base
